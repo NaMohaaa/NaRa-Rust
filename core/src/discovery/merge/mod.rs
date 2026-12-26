@@ -79,10 +79,14 @@ pub fn merge(
             Some(entry)
         })
         .collect();
+    sort_entries(&mut entries);
+    entries
+}
+
+pub(crate) fn sort_entries(entries: &mut [AppEntry]) {
     entries.sort_by(|a, b| {
         chars::compare_ignoring_case(&a.name, &b.name).then_with(|| chars::compare(&a.id, &b.id))
     });
-    entries
 }
 
 // ---- Which candidates count ------------------------------------------------------------------------

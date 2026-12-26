@@ -18,6 +18,7 @@ pub use digest::{Digest, short_id};
 pub use keys::{exe_keys, identity_keys, meaningful_arguments};
 pub(crate) use keys::{is_hosted_app, uri_key, web_app_id};
 pub use manifests::{GameManifest, epic_game, steam_game, steam_libraries};
+pub(crate) use merge::sort_entries;
 pub use merge::{Context, PathProbe, PathState, merge};
 pub use names::{
     NameKey, clean, clean_all_versions, fold, is_acronym, strip_decorations, versions_conflict,

@@ -670,6 +670,7 @@ fn a_shortcut_that_names_a_server_is_recognised() {
             false,
         ),
         ("URL=file:///C:/x.exe", false),
+        ("URL=file://C:/x.exe", false),
         ("URL=file:C:/x.exe", false),
     ] {
         let url = folder.write("a.url", format!("[InternetShortcut]\n{content}").as_bytes());

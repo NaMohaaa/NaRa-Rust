@@ -23,14 +23,13 @@ impl AppSource for Games {
     }
 
     fn fingerprint(&self, _: &ScanOptions, _: &Cancellation) -> State {
-        let libraries = libraries(&steam_folders()).into_iter();
-        let digest = libraries.fold(Digest::default(), |digest, library| {
-            add_files(digest, &library, &files(&library, 0, &[".acf"]))
-        });
-        let digest = match epic_folder() {
-            Some(folder) => add_files(digest, &folder, &files(&folder, 0, &[".item"])),
-            None => digest,
-        };
+        let mut digest = Digest::default();
+        for library in libraries(&steam_folders()) {
+            digest = add_files(digest, &library, &files(&library, 0, &[".acf"])?);
+        }
+        if let Some(folder) = epic_folder() {
+            digest = add_files(digest, &folder, &files(&folder, 0, &[".item"])?);
+        }
         Ok(Some(digest.finish()))
     }
 
@@ -121,7 +120,7 @@ fn scan_steam(found: &mut Vec<AppCandidate>, cancellation: &Cancellation) -> Res
     let steam = steam_folders();
     let mut seen = HashSet::new();
     for library in libraries(&steam) {
-        for file in files(&library, 0, &[".acf"]) {
+        for file in files(&library, 0, &[".acf"])? {
             go_on(cancellation)?;
             if !starts_ignoring_case(file_name(&file.path), "appmanifest_") {
                 continue;
@@ -166,7 +165,9 @@ fn steam_icon(id: &str, steam_folders: &[String]) -> (Option<String>, i32) {
             return Some(old);
         }
         let is_hash = |name: &str| name.len() == 40 && name.bytes().all(|b| b.is_ascii_hexdigit());
-        let pictures = files(&join(&cache, id), 0, &[".jpg"]).into_iter();
+        let pictures = files(&join(&cache, id), 0, &[".jpg"])
+            .unwrap_or_default()
+            .into_iter();
         let mut pictures = pictures.map(|picture| picture.path);
         pictures.find(|path| is_hash(file_name_without_extension(path)))
     });
@@ -182,7 +183,7 @@ fn epic_folder() -> Option<String> {
 
 fn scan_epic(found: &mut Vec<AppCandidate>, cancellation: &Cancellation) -> Result<(), String> {
     let folder = epic_folder().unwrap_or_default();
-    for file in files(&folder, 0, &[".item"]) {
+    for file in files(&folder, 0, &[".item"])? {
         go_on(cancellation)?;
         let game = read_text(&file.path).and_then(|text| epic_game(&text));
         let Some(game) = game.filter(|game| is_folder(&game.install_folder)) else {

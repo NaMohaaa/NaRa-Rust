@@ -228,10 +228,11 @@ impl UpdateService {
     }
 
     /// Checks once more what `download` has fetched. Anything that GitHub did not confirm in this session is refused, even if it
-    /// lies there complete.
+    /// lies there complete. `real_path` tells where an open file is, whatever its path says by now.
     pub fn open_setup(
         &self,
         update: &Update,
+        real_path: &dyn Fn(&File) -> io::Result<PathBuf>,
         cancellation: &Cancellation,
     ) -> Result<Setup, UpdateError> {
         if !self.is_confirmed(update) {
@@ -241,15 +242,15 @@ impl UpdateService {
             log::warn(format_args!("Opening the update: {error}"));
             UpdateError::CannotOpen
         };
-        // The folder could be a link, which leads somewhere else a moment later. So everything goes by the real path.
-        let real = || fs::canonicalize(self.setup_path(update));
-        let path = real().map_err(cannot_open)?;
-        let mut file = open_shared(&path).map_err(cannot_open)?;
+        // The folder could be a link, which leads somewhere else a moment later. So the open file itself is asked where it is, and as
+        // long as it is open that stays true.
+        let mut file = open_shared(&self.setup_path(update)).map_err(cannot_open)?;
+        let path = real_path(&file).map_err(cannot_open)?;
         let is_it = matches(&mut file, update, cancellation);
         if cancellation.is_cancelled() {
             return Err(UpdateError::Cancelled);
         }
-        if is_it.map_err(cannot_open)? && real().map_err(cannot_open)? == path {
+        if is_it.map_err(cannot_open)? {
             Ok(Setup { path, file })
         } else {
             Err(UpdateError::ChangedHere)

@@ -6,10 +6,12 @@ use super::{decoder, gdi};
 use nara_core::log;
 use std::borrow::Cow;
 use windows::Win32::Foundation::{ERROR_BAD_EXE_FORMAT, FreeLibrary, HMODULE};
+use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows::Win32::System::LibraryLoader::{
     EnumResourceNamesW, FindResourceW, LOAD_LIBRARY_AS_DATAFILE, LOAD_LIBRARY_AS_IMAGE_RESOURCE,
     LoadLibraryExW, LoadResource, LockResource, SizeofResource,
 };
+use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::UI::WindowsAndMessaging::{RT_GROUP_ICON, RT_ICON};
 use windows::core::{BOOL, HSTRING, PCWSTR, Result};
 
@@ -284,7 +286,14 @@ impl Module {
         if data.is_null() || size == 0 {
             return None;
         }
-        // SAFETY: Windows says that so many bytes are there, and they stay as long as the module.
-        Some(unsafe { std::slice::from_raw_parts(data.cast::<u8>(), size as usize) }.to_vec())
+        // The file is only mapped. If it is on a stick that is pulled out right now, reading it would end NaRa. This call only fails.
+        let mut bytes = vec![0; size as usize];
+        // SAFETY: there is room for as many bytes as it is told, and Windows itself checks where they come from.
+        unsafe {
+            let this = GetCurrentProcess();
+            ReadProcessMemory(this, data, bytes.as_mut_ptr().cast(), bytes.len(), None)
+        }
+        .ok()?;
+        Some(bytes)
     }
 }

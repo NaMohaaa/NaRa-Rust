@@ -36,12 +36,11 @@ impl AppSource for StartMenu {
 
     fn fingerprint(&self, _: &ScanOptions, _: &Cancellation) -> State {
         // The names of Windows' own tools follow the language.
-        let digest = Digest::default().text(Some(&own_language()));
+        let mut digest = Digest::default().text(Some(&own_language()));
         let endings = [&SHORTCUTS[..], &["desktop.ini"]].concat();
-        let folders = self.folders();
-        let digest = folders.iter().fold(digest, |digest, folder| {
-            add_files(digest, folder, &files(folder, DEEPEST, &endings))
-        });
+        for folder in self.folders() {
+            digest = add_files(digest, &folder, &files(&folder, DEEPEST, &endings)?);
+        }
         Ok(Some(digest.finish()))
     }
 
@@ -51,7 +50,7 @@ impl AppSource for StartMenu {
         let startup = [Folder::Startup.path(), Folder::CommonStartup.path()];
         let mut found = Vec::new();
         for folder in self.folders() {
-            for file in files(&folder, DEEPEST, &SHORTCUTS) {
+            for file in files(&folder, DEEPEST, &SHORTCUTS)? {
                 go_on(cancellation)?;
                 if !startup.iter().flatten().any(|s| is_under(&file.path, s)) {
                     found.extend(read(&file, self.kind(), names.name_of(&file.path)));

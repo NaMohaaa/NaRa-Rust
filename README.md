@@ -2,7 +2,7 @@
 
 A separate version of [NaRa](https://github.com/NaMohaaa/NEXUS), the app launcher for Windows, written in Rust.
 
-**State: most of the core is done, but there is no window and nothing to install yet.** The finished NaRa is the C# version; it stays as it is and keeps getting
+**State: the core and the Windows part are done, the window is being built, and there is nothing to install yet.** The finished NaRa is the C# version; it stays as it is and keeps getting
 its own updates. Nothing in this project changes it, and this version never touches its files or settings.
 
 - [What "the same" means](docs/PARITY-CONTRACT.md): what this version must do exactly like the C# one, and how that is checked.
@@ -12,7 +12,7 @@ its own updates. Nothing in this project changes it, and this version never touc
 
 ## Where things are
 
-`core/` holds the rules, without a window and without the Windows API. `trial/` is the trial. `compare/` asks the C# version.
+`core/` holds the rules, without a window and without the Windows API. `windows/` finds, starts and removes real apps. `app/` is the window. `trial/` is the trial. `compare/` asks the C# version.
 
 ## Build the trial
 

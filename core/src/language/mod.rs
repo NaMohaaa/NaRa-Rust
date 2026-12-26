@@ -1,6 +1,10 @@
 //! The language of the interface. The English text in the code is the key, so that the code stays readable and a text without a
 //! translation still says something. What goes into the log is English.
 
+mod dates;
+
+pub use dates::ClockTime;
+
 use crate::chars;
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -31,8 +35,10 @@ struct Table {
 }
 
 /// Only read when somebody asks for Arabic. A test makes sure that it can be read.
-static ARABIC: LazyLock<Option<Table>> =
-    LazyLock::new(|| serde_json::from_str(include_str!("arabic.json")).ok());
+static ARABIC: LazyLock<Option<Table>> = LazyLock::new(|| serde_json::from_str(ARABIC_TABLE).ok());
+
+/// For the page, which has texts of its own.
+pub const ARABIC_TABLE: &str = include_str!("arabic.json");
 
 /// As they are called in the Gulf and in Egypt.
 const ARABIC_MONTHS: [&str; 12] = [

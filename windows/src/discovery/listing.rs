@@ -2,6 +2,7 @@ use nara_core::chars;
 use nara_core::discovery::Digest;
 use nara_core::model::Moment;
 use std::fs::{self, Metadata};
+use std::io;
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::{
@@ -29,18 +30,37 @@ pub struct Entry {
     pub details: Metadata,
 }
 
-/// Nothing for a folder that is missing or may not be read. Names that are no text cannot be started and are left out.
-pub fn entries(folder: &str) -> impl Iterator<Item = Entry> + use<> {
-    let listing = fs::read_dir(folder).into_iter().flatten().flatten();
-    listing.filter_map(|entry| {
-        let details = entry.metadata().ok()?;
-        Some(Entry {
-            name: entry.file_name().into_string().ok()?,
+/// What Windows says when a drive, a server or the way there has gone away in the middle of something.
+const LOST: [i32; 15] = [
+    21, 31, 51, 53, 55, 59, 64, 67, 121, 433, 1117, 1167, 1222, 1231, 1232,
+];
+
+/// Nothing for a folder that is missing or may not be read. Names that are no text cannot be started and are left out. An error means
+/// that the drive or the server went away: what was there before must not count as gone.
+pub fn entries(folder: &str) -> Result<Vec<Entry>, String> {
+    let failure = |error: &io::Error| format!("Cannot list {folder}: {error}");
+    let listing = match fs::read_dir(folder) {
+        Ok(listing) => listing,
+        Err(error) if error.raw_os_error().is_some_and(|e| LOST.contains(&e)) => {
+            return Err(failure(&error));
+        }
+        Err(_) => return Ok(Vec::new()),
+    };
+    let mut entries = Vec::new();
+    for entry in listing {
+        // To be left at the first one: the same error would come again for ever.
+        let entry = entry.map_err(|error| failure(&error))?;
+        let (Ok(details), Ok(name)) = (entry.metadata(), entry.file_name().into_string()) else {
+            continue;
+        };
+        entries.push(Entry {
+            name,
             is_folder: has(&details, 0x10),
             is_link: has(&details, FILE_ATTRIBUTE_REPARSE_POINT.0),
             details,
-        })
-    })
+        });
+    }
+    Ok(entries)
 }
 
 pub fn join(folder: &str, name: &str) -> String {
@@ -60,26 +80,31 @@ pub fn is_cloud_only(details: &Metadata) -> bool {
 }
 
 /// Files with one of the endings, in a fixed order. What the user or OneDrive has hidden counts too.
-pub fn files(folder: &str, depth: usize, endings: &[&str]) -> Vec<Listed> {
+pub fn files(folder: &str, depth: usize, endings: &[&str]) -> Result<Vec<Listed>, String> {
     let mut found = Vec::new();
-    collect(folder, depth, endings, &mut found);
+    collect(folder, depth, endings, &mut found)?;
     found.sort_by(|a, b| chars::compare(&a.path, &b.path));
-    found
+    Ok(found)
 }
 
 /// Shortcuts to programs and to addresses.
 pub fn shortcut_files(folder: &str, is_deep: bool) -> Vec<String> {
     let depth = if is_deep { usize::MAX } else { 0 };
-    let found = files(folder, depth, &[".lnk", ".url"]);
+    let found = files(folder, depth, &[".lnk", ".url"]).unwrap_or_default();
     found.into_iter().map(|file| file.path).collect()
 }
 
-fn collect(folder: &str, depth: usize, endings: &[&str], found: &mut Vec<Listed>) {
-    for entry in entries(folder) {
+fn collect(
+    folder: &str,
+    depth: usize,
+    endings: &[&str],
+    found: &mut Vec<Listed>,
+) -> Result<(), String> {
+    for entry in entries(folder)? {
         let path = join(folder, &entry.name);
         if entry.is_folder {
             if depth > 0 && !entry.is_link {
-                collect(&path, depth - 1, endings, found);
+                collect(&path, depth - 1, endings, found)?;
             }
         } else if endings
             .iter()
@@ -88,6 +113,7 @@ fn collect(folder: &str, depth: usize, endings: &[&str], found: &mut Vec<Listed>
             found.push(listed(path, &entry.details));
         }
     }
+    Ok(())
 }
 
 pub fn listed(path: String, details: &Metadata) -> Listed {

@@ -90,8 +90,19 @@ fn service(data: &TestData, github: &Arc<FakeGitHub>, version: Version) -> Updat
     service.with_patience(Duration::from_secs(20))
 }
 
-fn open(service: &UpdateService, update: &Update) -> Result<Setup, UpdateError> {
-    service.open_setup(update, &Cancellation::default())
+fn open(world: &World, update: &Update) -> Result<Setup, UpdateError> {
+    open_unless(world, update, &Cancellation::default())
+}
+
+fn open_unless(
+    world: &World,
+    update: &Update,
+    cancellation: &Cancellation,
+) -> Result<Setup, UpdateError> {
+    // Without Windows the file cannot be asked where it is. Here nobody moves it while it is opened, so its path tells as well.
+    let setup = world.setup_file();
+    let real_path = |_: &fs::File| fs::canonicalize(&setup);
+    world.service.open_setup(update, &real_path, cancellation)
 }
 
 fn download(service: &UpdateService, update: &Update) -> Result<(), UpdateError> {
@@ -268,7 +279,7 @@ fn a_release_and_setup_that_were_planted_are_not_used() {
     let error = download(&world.service, &known).unwrap_err();
     assert_eq!(error, UpdateError::Replaced);
     assert!(error.is_outdated());
-    let opened = open(&world.service, &known);
+    let opened = open(&world, &known);
     assert_eq!(opened.unwrap_err(), UpdateError::Replaced);
 }
 
@@ -279,7 +290,7 @@ fn a_release_that_was_taken_back_is_not_used_any_more() {
     world.github.on(API, || status(404));
     assert_eq!(world.check(), Ok(None));
     assert_eq!(world.download(), Err(UpdateError::Replaced));
-    let opened = open(&world.service, &world.update);
+    let opened = open(&world, &world.update);
     assert_eq!(opened.unwrap_err(), UpdateError::Replaced);
 }
 
@@ -459,7 +470,7 @@ fn the_checked_file_cannot_be_exchanged_while_it_is_open() {
     let world = World::new();
     world.download().unwrap();
     let file = world.setup_file();
-    let open = open(&world.service, &world.update).unwrap();
+    let open = open(&world, &world.update).unwrap();
     assert_eq!(open.path(), fs::canonicalize(&file).unwrap());
     assert!(fs::write(&file, "evil").is_err());
     assert!(fs::remove_file(&file).is_err());
@@ -475,7 +486,7 @@ fn the_checked_file_cannot_be_exchanged_while_it_is_open() {
 fn a_file_that_was_changed_or_taken_is_not_opened() {
     let world = World::new();
     world.check().unwrap();
-    let open = || open(&world.service, &world.update).map(drop);
+    let open = || open(&world, &world.update).map(drop);
     assert_eq!(open(), Err(UpdateError::CannotOpen));
     let mut changed = setup();
     changed[5] ^= 1;
@@ -503,7 +514,7 @@ fn the_checked_file_is_started_wherever_the_folder_leads() {
     fs::create_dir_all(link.parent().unwrap()).unwrap();
     lead_to(&real);
     world.download().unwrap();
-    let setup_file = open(&world.service, &world.update).unwrap();
+    let setup_file = open(&world, &world.update).unwrap();
     let evil = world.data.folder.join("evil");
     lead_to(&evil);
     fs::write(evil.join(NAME), "evil").unwrap();
@@ -522,7 +533,7 @@ fn a_cancelled_download_never_says_that_it_is_done() {
     assert!(!cancelled.cancel());
     let result = world.service.download(&world.update, &|_| {}, &cancelled);
     assert_eq!(result, Err(UpdateError::Cancelled));
-    let opened = world.service.open_setup(&world.update, &cancelled);
+    let opened = open_unless(&world, &world.update, &cancelled);
     assert_eq!(opened.unwrap_err(), UpdateError::Cancelled);
 }
 

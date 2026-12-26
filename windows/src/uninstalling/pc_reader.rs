@@ -1,7 +1,6 @@
 //! Reads what the rules need to know. Changes nothing.
 
 use super::UninstallPlaces;
-use super::pc_view::is_link;
 use crate::discovery::{UrlFile, icon_file, is_cloud_only, shortcut_files};
 use crate::system::{Hive, Key, as_path, expand_variables, installer_product, read_link};
 use nara_core::chars::upper;
@@ -115,7 +114,8 @@ fn shortcuts(places: &UninstallPlaces) -> Vec<ShortcutFact> {
 /// `None` for a file that is no readable shortcut, is a link itself, or is only in the cloud.
 pub fn shortcut(path: &str) -> Option<ShortcutFact> {
     let details = fs::symlink_metadata(path).ok()?;
-    if !details.is_file() || is_link(&details) || is_cloud_only(&details) {
+    // Files in OneDrive carry the attribute of links too, but only a real one is no file.
+    if !details.is_file() || is_cloud_only(&details) {
         return None;
     }
     match extension(path).as_str() {

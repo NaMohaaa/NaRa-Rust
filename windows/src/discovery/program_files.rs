@@ -2,9 +2,10 @@ use super::listing::is_cloud_only;
 use crate::system::version_texts;
 use nara_core::chars;
 use nara_core::discovery::{ExeFacts, clean_publisher};
+use nara_core::log;
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::os::windows::fs::MetadataExt;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
@@ -33,7 +34,10 @@ pub fn inspect(path: &str) -> Option<ExeFacts> {
     {
         return known.facts.clone();
     }
-    let facts = read(path, size);
+    // Whoever has it open right now, such as a virus scanner, lets go of it again. So that is no answer to remember.
+    let facts = read(path, size)
+        .inspect_err(|e| log::warn(format_args!("Cannot read {path}: {e}")))
+        .ok()?;
     let mut known = known();
     if known.len() >= MOST_KNOWN {
         known.clear();
@@ -47,10 +51,19 @@ pub fn inspect(path: &str) -> Option<ExeFacts> {
     facts
 }
 
-fn read(path: &str, size: u64) -> Option<ExeFacts> {
-    let header = read_header(&mut File::open(path).ok()?)?;
+/// `None` when it is no program.
+fn read(path: &str, size: u64) -> io::Result<Option<ExeFacts>> {
+    let mut file = File::open(path)?;
+    // Tells a file that cannot be read from one that is none.
+    file.read_exact(&mut [0; 1]).or_else(|e| match e.kind() {
+        io::ErrorKind::UnexpectedEof => Ok(()),
+        _ => Err(e),
+    })?;
+    let Some(header) = read_header(&mut file) else {
+        return Ok(None);
+    };
     let texts = version_texts(path);
-    Some(ExeFacts {
+    Ok(Some(ExeFacts {
         path: path.to_owned(),
         size,
         is_gui: header.is_gui,
@@ -59,7 +72,7 @@ fn read(path: &str, size: u64) -> Option<ExeFacts> {
         file_description: texts.description,
         company_name: clean_publisher(texts.company.as_deref()),
         version: texts.product_version.or(texts.file_version),
-    })
+    }))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

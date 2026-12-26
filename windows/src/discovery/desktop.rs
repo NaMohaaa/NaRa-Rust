@@ -25,16 +25,17 @@ impl AppSource for Desktop {
 
     fn fingerprint(&self, options: &ScanOptions, _: &Cancellation) -> State {
         let folders = folders(options);
-        let digest = folders.iter().fold(Digest::default(), |digest, folder| {
-            add_files(digest, folder, &files(folder, 0, &LAUNCHABLE))
-        });
+        let mut digest = Digest::default();
+        for folder in &folders {
+            digest = add_files(digest, folder, &files(folder, 0, &LAUNCHABLE)?);
+        }
         Ok(Some(digest.finish()))
     }
 
     fn scan(&self, options: &ScanOptions, cancellation: &Cancellation) -> Found {
         let mut found = Vec::new();
         for folder in folders(options) {
-            for file in files(&folder, 0, &LAUNCHABLE) {
+            for file in files(&folder, 0, &LAUNCHABLE)? {
                 go_on(cancellation)?;
                 found.extend(read(&file, self.kind(), None));
             }

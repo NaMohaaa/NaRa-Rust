@@ -223,7 +223,8 @@ impl Shared {
     fn next(&self) -> Option<IconRequest> {
         let mut queue = lock(&self.queue);
         loop {
-            if let Some(request) = queue.waiting.pop_front() {
+            // The newest first: that is what the user looks at right now.
+            if let Some(request) = queue.waiting.pop_back() {
                 return Some(request);
             }
             queue.idle += 1;

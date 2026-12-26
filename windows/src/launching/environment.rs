@@ -1,7 +1,8 @@
 use nara_core::chars::{starts_ignoring_case, upper};
-use nara_core::log;
-use std::collections::HashMap;
+use nara_core::{lock, log};
+use std::collections::{BTreeMap, HashMap};
 use std::env;
+use std::sync::Mutex;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{TOKEN_DUPLICATE, TOKEN_QUERY};
 use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
@@ -18,10 +19,34 @@ const PRIVATE: [&str; 6] = [
     "WEBVIEW2_",
 ];
 
+/// What `tidy` took away from this process. The setup of an update and NaRa itself still need it: it says which data they work with.
+static OWN: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+pub fn is_own(name: &str) -> bool {
+    ["NARA_", "NEXUS_"]
+        .iter()
+        .any(|start| starts_ignoring_case(name, start))
+}
+
+/// The variables that are meant for NaRa itself.
+pub fn own() -> BTreeMap<String, String> {
+    let mut own = lock(&OWN).clone();
+    let now = env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
+    own.extend(now.filter(|(name, _)| is_own(name)));
+    own
+}
+
 /// Makes the variables of this process those that a program started by Explorer would get now. NaRa runs for weeks, and a terminal that
 /// it opens would otherwise not find a tool installed in the meantime. Private ones go, unless the user set them up in Windows.
 pub fn tidy() {
     for (name, value) in changes_now() {
+        if value.is_none()
+            && is_own(&name)
+            && let Ok(own) = env::var(&name)
+        {
+            lock(&OWN).insert(name.clone(), own);
+        }
         // SAFETY: on Windows these can be used from every thread at any time.
         unsafe {
             match value {

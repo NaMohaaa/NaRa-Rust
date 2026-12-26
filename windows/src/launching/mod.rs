@@ -27,7 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
-pub use environment::tidy as tidy_environment;
+pub use environment::{own as own_variables, tidy as tidy_environment};
 pub(crate) use packages::is_packaged;
 
 type Outcome = Result<(), LaunchError>;

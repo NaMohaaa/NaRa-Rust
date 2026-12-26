@@ -62,7 +62,7 @@ impl AppSource for AppsFolder {
             .fold(digest, |digest, name| digest.text(Some(name)));
         let mut is_settled = is_old(packages.last_write());
         for folder in Folder::start_menus() {
-            let shortcuts = files(&folder, DEEPEST, &SHORTCUTS);
+            let shortcuts = files(&folder, DEEPEST, &SHORTCUTS)?;
             is_settled &= shortcuts
                 .iter()
                 .all(|s| is_old(s.written) && is_old(s.created));

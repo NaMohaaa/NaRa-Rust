@@ -131,7 +131,7 @@ pub fn names_server(shortcut: &str) -> bool {
     }
 }
 
-/// `file://server/share` and `file:////server/share`, but not `file:///C:/a.exe`.
+/// `file://server/share` and `file:////server/share`, but neither `file:///C:/a.exe` nor `file://C:/a.exe`.
 fn is_address_on_server(address: &str) -> bool {
     let address = address.trim().replace('\\', "/");
     if is_on_server(&address) {
@@ -141,7 +141,8 @@ fn is_address_on_server(address: &str) -> bool {
         return false;
     };
     let slashes = place.len() - place.trim_start_matches('/').len();
-    slashes == 2 || slashes > 3
+    let is_drive = matches!(place.as_bytes().get(slashes..), Some([letter, b':' | b'|', ..]) if letter.is_ascii_alphabetic());
+    slashes == 2 && !is_drive || slashes > 3
 }
 
 /// For what a shortcut names. That it cannot be read says nothing about the shortcut.

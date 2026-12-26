@@ -71,7 +71,7 @@ impl Look<'_> {
         go_on(self.cancellation)?;
         let before = self.found.len();
         let mut children = Vec::new();
-        for entry in entries(folder) {
+        for entry in entries(folder)? {
             if entry.is_folder {
                 // Junctions lead out of the folder or in circles.
                 if !entry.is_link {
@@ -108,11 +108,13 @@ impl Look<'_> {
 }
 
 /// The folders directly inside, without junctions, in a fixed order.
-pub fn folders_in(root: &str) -> Vec<String> {
-    let folders = entries(root).filter(|entry| entry.is_folder && !entry.is_link);
+pub fn folders_in(root: &str) -> Result<Vec<String>, String> {
+    let folders = entries(root)?
+        .into_iter()
+        .filter(|entry| entry.is_folder && !entry.is_link);
     let mut folders: Vec<_> = folders.map(|entry| join(root, &entry.name)).collect();
     folders.sort_by(|a, b| compare_ignoring_case(a, b));
-    folders
+    Ok(folders)
 }
 
 pub fn best_of(

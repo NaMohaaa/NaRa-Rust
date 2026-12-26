@@ -4,18 +4,19 @@
 |---|---|---|
 | `Nexus.Core/Search` | `core/src/search` | Done, 2026-12-26 |
 | `Nexus.Core/Model` | `core/src/model` | Done, 2026-12-27 |
-| `Nexus.Core/Discovery` | `core/src/discovery` | Rules, manifests, merger, differences: done, 2026-12-26. The source runner and catalog service: done, 2026-12-27. The sources themselves come with the Windows part |
+| `Nexus.Core/Discovery` | `core/src/discovery` | Rules, manifests, merger, differences: done, 2026-12-26. The source runner and catalog service: done, 2026-12-27. The sources themselves are in `windows/src/discovery` |
 | `Nexus.Core/Categorization` | `core/src/categories` | Done, 2026-12-26 |
 | `Nexus.Core/Storage` | `core/src/storage` | Files, settings, export, import and backups: done, 2026-12-27 |
 | `Nexus.Core/Library` | `core/src/library` | Done, 2026-12-27 |
 | `Nexus.Core/Localization` | `core/src/language` | Done, 2026-12-27 |
-| `Nexus.Core/Diary` | `core/src/diary` | Done, 2026-12-27. Reading what starts with Windows comes with the Windows part |
+| `Nexus.Core/Diary` | `core/src/diary` | Done, 2026-12-27. What starts with Windows is read in `windows/src/integration` |
 | `Nexus.Core/Packs` | `core/src/packs` | Done, 2026-12-27 |
-| `Nexus.Core/Store` | `core/src/store` | The shelf, the queue, the ranking and the errors: done, 2026-12-27. WinGet itself comes with the Windows part |
-| `Nexus.Core/Updates` | `core/src/updates` | Done, 2026-12-27. Going online and starting the setup come with the Windows part |
-| `Nexus.Core/Uninstalling` | `core/src/uninstalling` | The rules: done, 2026-12-27. Reading the PC and removing come with the Windows part |
+| `Nexus.Core/Store` | `core/src/store` | The shelf, the queue, the ranking and the errors: done, 2026-12-27. WinGet itself is in `windows/src/store` |
+| `Nexus.Core/Updates` | `core/src/updates` | Done, 2026-12-27. Going online and starting the setup are in `windows/src/updating` |
+| `Nexus.Core/Uninstalling` | `core/src/uninstalling` | The rules: done, 2026-12-27. Reading the PC and removing are in `windows/src/uninstalling` |
 | `Nexus.Core/Fire` | | Not started |
-| `Nexus.Windows`, `Nexus.App`, the installer | | Not started |
+| `Nexus.Windows` | `windows/src` | Done, 2026-12-27 |
+| `Nexus.App`, the installer | `app` | Started |
 
 What each part has to do is written down in [behaviour](behaviour): the core ([discovery, search, library](behaviour/core-discovery-search.md),
 [data and features](behaviour/core-data-features.md)), [Windows](behaviour/windows.md) and [the interface](behaviour/app-interface.md). These
@@ -136,6 +137,29 @@ Different on purpose in the store and the updates:
 - The search of the store compares names by character and not in the way of the Windows language; 26 named HTML entities are known, not 253; and
   an answer "gone" (410) counts as an outdated release.
 - Two uninstall records are the same if all their values are. One unreadable registry key no longer loses a whole source.
+
+## Windows
+
+- `windows/` is the only part with unsafe code. Every such block says why it is right.
+- On the same PC both versions find the same 271 apps with the same launch commands, publishers, versions and categories, and offer the same leftovers
+  for each of them. The icons were compared one by one.
+- 156 tests work with real shortcuts, folders, registry keys, icons, the Recycle Bin and a web server of their own, all below folders and keys made for
+  the test. Two more go online when asked to (`-- --ignored`).
+- Three reviews (safety, removing, going online) found 21 mistakes, all fixed. The first three below are in the C# version too.
+
+Different on purpose:
+
+- The registry file that runs with administrator rights is called by the path that the open file really has. A link swapped in a moment later no
+  longer leads Windows to another file.
+- An app on a drive that was pulled out is not "gone", so its entry stays.
+- Icons in programs on a stick are read in a way that only fails when the stick is pulled out. Mapped memory would end the whole program.
+- When a drive or server goes away in the middle of listing a folder, the last result stays. An extra folder that is away does not hide the others.
+- A program that was in use during a scan is looked at again in the next one.
+- A cancelled installation counts as cancelled up to the step that was really shown. While WinGet connects, other work can still be cancelled.
+- What a proxy says instead of GitHub is no answer of GitHub.
+- `.url` files are read by section; addresses of launchers and ids of Store apps also count when they stand in ordinary shortcuts.
+- The backup of a registry entry keeps its exact bytes.
+- NaRa goes online with Windows' own WinHTTP. That needs no further library, and proxies and certificates work as they are set up.
 
 ## Comparing again
 

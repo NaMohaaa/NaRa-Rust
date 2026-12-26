@@ -1,5 +1,5 @@
 use super::candidates::{LAUNCHABLE, classified, read};
-use super::listing::{Listed, add_files, created_at, files};
+use super::listing::{Listed, add_files, created_at, files, is_folder};
 use super::program_files::inspect;
 use super::scanner::{BRIEF, FoundProgram, THOROUGH, best_of, folders_in, list};
 use super::{Found, State, go_on};
@@ -50,7 +50,7 @@ impl Place {
     }
 }
 
-fn places() -> Vec<Place> {
+fn places() -> Result<Vec<Place>, String> {
     let local = Folder::LocalAppData.path();
     let programs = distinct([
         Folder::ProgramFiles.path(),
@@ -60,27 +60,28 @@ fn places() -> Vec<Place> {
     let data = distinct([local, Folder::RoamingAppData.path()]);
     let roots = programs.into_iter().map(|root| (root, false));
     let roots = roots.chain(data.into_iter().map(|root| (root, true)));
-    let places = roots.flat_map(|(root, is_data)| {
+    let mut places = Vec::new();
+    for (root, is_data) in roots {
         let skipped: &[_] = if is_data {
             &SKIPPED_DATA
         } else {
             &SKIPPED_PROGRAMS
         };
-        let folders = folders_in(&root).into_iter().filter(move |folder| {
+        let folders = folders_in(&root)?.into_iter().filter(move |folder| {
             let name = file_name(folder);
             // "arduino-ide-updater", "canva-updater": where Electron apps put their downloads.
             !ends_ignoring_case(name, "-updater")
                 && !skipped.iter().any(|s| same_ignoring_case(s, name))
         });
-        folders.map(move |folder| Place { folder, is_data })
-    });
-    places.collect()
+        places.extend(folders.map(|folder| Place { folder, is_data }));
+    }
+    Ok(places)
 }
 
 /// Every place with its programs, in a fixed order. This is most of the work of a scan that finds nothing new. It is spent waiting for
 /// the disk, so a few are listed at a time.
 fn walk(cancellation: &Cancellation) -> Result<Vec<(Place, Vec<FoundProgram>)>, String> {
-    let places = places();
+    let places = places()?;
     let next = AtomicUsize::new(0);
     let work = || {
         let mut listed = Vec::new();
@@ -122,13 +123,19 @@ impl AppSource for ProgramFolders {
         for (_, programs) in walk(cancellation)? {
             digest = add(digest, programs);
         }
+        let mut is_all_there = true;
         for extra in &options.extra_folders {
-            digest = add_files(digest, extra, &files(extra, 0, &LAUNCHABLE));
-            for folder in folders_in(extra) {
+            // On a server or a drive that is away. The others must not suffer from it, and nothing is remembered about this state.
+            if !is_folder(extra) {
+                is_all_there = false;
+                continue;
+            }
+            digest = add_files(digest, extra, &files(extra, 0, &LAUNCHABLE)?);
+            for folder in folders_in(extra)? {
                 digest = add(digest, list(&folder, THOROUGH, cancellation)?);
             }
         }
-        Ok(Some(digest.finish()))
+        Ok(is_all_there.then(|| digest.finish()))
     }
 
     fn scan(&self, options: &ScanOptions, cancellation: &Cancellation) -> Found {
@@ -144,7 +151,7 @@ impl AppSource for ProgramFolders {
                 found.push(candidate(best, Some(place.folder)));
             }
         }
-        for extra in &options.extra_folders {
+        for extra in options.extra_folders.iter().filter(|e| is_folder(e)) {
             scan_extra(extra, &mut found, cancellation)?;
         }
         Ok(found)
@@ -160,9 +167,9 @@ fn scan_extra(
     found: &mut Vec<AppCandidate>,
     cancellation: &Cancellation,
 ) -> Result<(), String> {
-    let mut loose = files(extra, 0, &LAUNCHABLE);
+    let mut loose = files(extra, 0, &LAUNCHABLE)?;
     // Libraries beside the programs: this is the folder of one app and no collection.
-    if !files(extra, 0, &[".dll"]).is_empty() {
+    if !files(extra, 0, &[".dll"])?.is_empty() {
         let name = file_name(extra.trim_end_matches('\\')).to_owned();
         let folders: Arc<[String]> = Arc::new([name]);
         let programs = loose.extract_if(.., |file| is_program(file));
@@ -187,7 +194,7 @@ fn scan_extra(
         let facts = facts.filter(|f| score(f, &names).is_some_and(|s| s >= EXTRA_FOLDER_THRESHOLD));
         found.extend(facts.map(|facts| candidate(facts, None)));
     }
-    for folder in folders_in(extra) {
+    for folder in folders_in(extra)? {
         let programs = list(&folder, THOROUGH, cancellation)?;
         let best = best_of(programs, EXTRA_FOLDER_THRESHOLD, false);
         found.extend(best.map(|best| candidate(best, Some(folder))));

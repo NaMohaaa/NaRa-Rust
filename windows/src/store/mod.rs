@@ -30,8 +30,8 @@ use nara_core::store::{
 use nara_core::{Cancellation, lock, log};
 use std::collections::{HashMap, HashSet};
 use std::env;
-use std::sync::Mutex;
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc;
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{E_FAIL, E_NOINTERFACE, REGDB_E_CLASSNOTREG, RPC_E_DISCONNECTED};
@@ -63,13 +63,22 @@ const INSTALL_OPTIONS: GUID = GUID::from_u128(0x1095F097_EB96_453B_B4E6_1613637F
 pub const DESCRIPTION: &str = "Microsoft.Management.Deployment.winmd";
 
 pub struct WingetStore {
-    /// Held while somebody connects, so that the others wait and then have it as well.
-    connection: Mutex<Option<Connection>>,
+    current: Mutex<Current>,
+    /// Held while somebody connects, so that the others wait and then have it as well. That can take minutes, so nobody needs it to
+    /// let go of a connection.
+    connecting: Mutex<()>,
     /// By id in capitals.
     packages: Mutex<HashMap<String, CatalogPackage>>,
     /// Goes last: nothing of WinGet can be used without it.
     #[expect(dead_code, reason = "only has to be there")]
     keep: Option<KeepMta>,
+}
+
+#[derive(Default)]
+struct Current {
+    connection: Option<Connection>,
+    /// Goes up when a connection is dropped. One that was begun before that is not kept.
+    generation: u64,
 }
 
 #[derive(Clone)]
@@ -97,21 +106,46 @@ impl WingetStore {
             log::warn(format_args!("{DESCRIPTION} is not beside the program"));
         }
         Self {
-            connection: Mutex::default(),
+            current: Mutex::default(),
+            connecting: Mutex::default(),
             packages: Mutex::default(),
             keep: keep.ok(),
         }
     }
 
-    fn connect(&self) -> std::result::Result<Connection, StoreState> {
-        let mut current = lock(&self.connection);
-        if let Some(connection) = &*current
-            && connection.since.elapsed() < FRESH
-        {
-            return Ok(connection.clone());
+    fn fresh(&self) -> Option<Connection> {
+        let connection = lock(&self.current).connection.clone();
+        connection.filter(|c| c.since.elapsed() < FRESH)
+    }
+
+    /// `None` when it was cancelled while somebody else connects.
+    fn wait_to_connect(&self, cancellation: &Cancellation) -> Option<MutexGuard<'_, ()>> {
+        loop {
+            match self.connecting.try_lock() {
+                Ok(guard) => return Some(guard),
+                Err(TryLockError::Poisoned(guard)) => return Some(guard.into_inner()),
+                Err(TryLockError::WouldBlock) if cancellation.is_cancelled() => return None,
+                Err(TryLockError::WouldBlock) => thread::sleep(Duration::from_millis(50)),
+            }
         }
+    }
+
+    fn connect(&self, cancellation: &Cancellation) -> std::result::Result<Connection, StoreState> {
+        if let Some(connection) = self.fresh() {
+            return Ok(connection);
+        }
+        let _connecting = self
+            .wait_to_connect(cancellation)
+            .ok_or(StoreState::Offline)?;
+        if let Some(connection) = self.fresh() {
+            return Ok(connection);
+        }
+        let generation = lock(&self.current).generation;
         let connected = self.new_connection();
-        *current = connected.as_ref().ok().cloned();
+        let mut current = lock(&self.current);
+        if current.generation == generation {
+            current.connection = connected.as_ref().ok().cloned();
+        }
         connected
     }
 
@@ -159,7 +193,9 @@ impl WingetStore {
     }
 
     fn drop_connection(&self) {
-        *lock(&self.connection) = None;
+        let mut current = lock(&self.current);
+        current.connection = None;
+        current.generation += 1;
     }
 
     /// True when the process of WinGet has ended, which it does when idle. Then nothing that came from it can be used any more.
@@ -180,7 +216,7 @@ impl WingetStore {
     ) -> std::result::Result<T, StoreError> {
         on_plain_thread(|| {
             for is_last in [false, true] {
-                let Ok(connection) = self.connect() else {
+                let Ok(connection) = self.connect(&Cancellation::default()) else {
                     break;
                 };
                 match question(&connection) {
@@ -239,14 +275,18 @@ impl WingetStore {
     }
 
     fn package(&self, catalog: &PackageCatalog, id: &str) -> Result<Option<CatalogPackage>> {
-        let known = || lock(&self.packages).get(&upper(id)).cloned();
-        if let Some(package) = known() {
-            return Ok(Some(package));
+        let known = lock(&self.packages).get(&upper(id)).cloned();
+        if known.is_some() {
+            return Ok(known);
         }
         let options: FindPackagesOptions = create(&FIND_OPTIONS)?;
         select(&options, PackageMatchField::Id, id)?;
-        self.packages(catalog, &options)?;
-        Ok(known())
+        for package in self.packages(catalog, &options)? {
+            if upper(&package.Id()?.to_string()) == upper(id) {
+                return Ok(Some(package));
+            }
+        }
+        Ok(None)
     }
 
     fn installed_apps(&self, connection: &Connection) -> Result<Vec<StoreApp>> {
@@ -287,14 +327,18 @@ impl WingetStore {
         &self,
         id: &str,
         accepted: &[StoreTerms],
-        progress: &SyncSender<StoreProgress>,
+        tell: &dyn Fn(StoreProgress),
         cancellation: &Cancellation,
     ) -> Result<StoreResult> {
         let Ok(Connection {
             manager, catalog, ..
-        }) = self.connect()
+        }) = self.connect(cancellation)
         else {
-            return Ok(StoreResult::Failed(StoreError::Unreachable));
+            return Ok(if cancellation.is_cancelled() {
+                StoreResult::Cancelled
+            } else {
+                StoreResult::Failed(StoreError::Unreachable)
+            });
         };
         let package = self.package(&catalog, id)?;
         let version = package
@@ -313,7 +357,7 @@ impl WingetStore {
         options.SetAcceptPackageAgreements(!accepted.is_empty())?;
         log::info(format_args!("Installing {id} {}", version.Version()?));
         let work = manager.InstallPackageAsync(package, &options)?;
-        let result = work::watch(&work, translate, progress, cancellation);
+        let result = work::watch(&work, translate, tell, cancellation);
         // The next question should see the new app.
         self.drop_connection();
         let result = result?;
@@ -334,7 +378,7 @@ impl WingetStore {
 impl AppStore for WingetStore {
     fn open(&self) -> StoreState {
         on_plain_thread(|| {
-            self.connect()
+            self.connect(&Cancellation::default())
                 .map_or_else(|state| state, |_| StoreState::Ready)
         })
     }
@@ -423,21 +467,31 @@ impl AppStore for WingetStore {
         progress: &dyn Fn(StoreProgress),
         cancellation: &Cancellation,
     ) -> StoreResult {
-        // Without room for anything in between: a step counts as heard of when the work goes on.
+        // The work goes on when a step was heard of, and not before.
         let (sender, steps) = mpsc::sync_channel(0);
+        let (heard, was_heard) = mpsc::sync_channel(0);
         let result = thread::scope(|scope| {
-            let work = scope.spawn(move || self.try_install(id, accepted, &sender, cancellation));
+            let work = scope.spawn(move || {
+                let tell = |step| {
+                    let _ = sender.send(step);
+                    let _ = was_heard.recv();
+                };
+                self.try_install(id, accepted, &tell, cancellation)
+            });
             for step in steps {
                 progress(step);
+                let _ = heard.send(());
             }
             work.join()
         });
         match result {
             Ok(Ok(result)) => result,
-            Ok(Err(_)) if cancellation.is_cancelled() => StoreResult::Cancelled,
             Ok(Err(error)) => {
-                log::error(format_args!("Installing {id}: {error}"));
                 self.forget(&error);
+                if cancellation.is_cancelled() {
+                    return StoreResult::Cancelled;
+                }
+                log::error(format_args!("Installing {id}: {error}"));
                 let code = error.code().0.cast_unsigned();
                 StoreResult::Failed(StoreError::explain("", code, 0))
             }

@@ -1,6 +1,6 @@
 //! Puts files and folders into the Recycle Bin through Explorer's own engine. It never deletes anything for good.
 
-use crate::system::{FileOperation, Watcher, can_move_away, is_there};
+use crate::system::{FileOperation, Watcher, can_move_away, is_gone_for_good, is_there};
 use nara_core::chars::{same_ignoring_case, upper};
 use nara_core::log;
 use nara_core::uninstalling::WhyStayed;
@@ -38,10 +38,12 @@ impl Fates {
     pub fn take(&mut self, path: &str) -> Fate {
         let known = self.0.remove(&upper(path));
         known.unwrap_or_else(|| {
-            if is_there(path) {
+            if is_gone_for_good(path) {
+                Fate::Gone(None)
+            } else if is_there(path) {
                 Fate::Stays(WhyStayed::NotAllowed)
             } else {
-                Fate::Gone(None)
+                Fate::Stays(WhyStayed::Changed)
             }
         })
     }
@@ -117,8 +119,11 @@ fn run(
     let stopped = guard.stopped.borrow();
     // The disk has the last word.
     for path in queued {
-        let fate = if !is_there(path) {
+        let fate = if is_gone_for_good(path) {
             Fate::Gone(guard.places.borrow_mut().remove(&upper(path)).flatten())
+        } else if !is_there(path) {
+            // Its drive went away meanwhile, with everything on it.
+            Fate::Stays(WhyStayed::Changed)
         } else {
             Fate::Stays(match &*stopped {
                 Some((at, why)) if same_ignoring_case(at, path) => *why,

@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use std::io::{self, Read};
 use std::time::Duration;
 use url::Url;
-use windows::Win32::Foundation::WIN32_ERROR;
+use windows::Win32::Foundation::{E_FAIL, WIN32_ERROR};
 use windows::Win32::Networking::WinHttp::{
     ERROR_WINHTTP_CLIENT_AUTH_CERT_NEEDED, ERROR_WINHTTP_SECURE_CERT_CN_INVALID,
     ERROR_WINHTTP_SECURE_CERT_DATE_INVALID, ERROR_WINHTTP_SECURE_CERT_REVOKED,
@@ -16,11 +16,12 @@ use windows::Win32::Networking::WinHttp::{
     WINHTTP_DISABLE_AUTHENTICATION, WINHTTP_DISABLE_COOKIES, WINHTTP_DISABLE_REDIRECTS,
     WINHTTP_FLAG_SECURE, WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2, WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3,
     WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_OPTION_DISABLE_FEATURE, WINHTTP_OPTION_SECURE_PROTOCOLS,
-    WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_STATUS_CODE,
-    WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders,
-    WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption,
-    WinHttpSetTimeouts,
+    WINHTTP_OPTION_SERVER_CERT_CONTEXT, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_LOCATION,
+    WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+    WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpQueryOption, WinHttpReadData,
+    WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts,
 };
+use windows::Win32::Security::Cryptography::{CERT_CONTEXT, CertFreeCertificateContext};
 use windows::core::{Error, HSTRING, PCWSTR, PWSTR, Result, w};
 
 const NOT_SECURE: [u32; 9] = [
@@ -59,6 +60,24 @@ impl Handle {
     fn set(&self, option: u32, value: u32) -> Result<()> {
         // SAFETY: the option takes a number of four bytes.
         unsafe { WinHttpSetOption(Some(self.0), option, Some(&value.to_ne_bytes())) }
+    }
+
+    /// Whether the answer to this request came from a server that has shown one.
+    fn has_certificate(&self) -> bool {
+        let mut certificate: *const CERT_CONTEXT = std::ptr::null();
+        let mut size = size_of_val(&certificate) as u32;
+        let place = (&raw mut certificate).cast();
+        let option = WINHTTP_OPTION_SERVER_CERT_CONTEXT;
+        // SAFETY: there is room for one pointer. Windows hands over a certificate that has to be given back.
+        unsafe {
+            if WinHttpQueryOption(self.0, option, Some(place), &mut size).is_err()
+                || certificate.is_null()
+            {
+                return false;
+            }
+            let _ = CertFreeCertificateContext(Some(certificate));
+        }
+        true
     }
 }
 
@@ -155,6 +174,16 @@ fn ask(
         WinHttpSendRequest(request.0, headers, None, 0, 0, 0)?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut())?;
     }
+    if is_secure && !request.has_certificate() {
+        // A proxy has answered instead, because it does not let anybody through.
+        return Err(Error::new(
+            E_FAIL,
+            format!(
+                "the proxy says {:?}",
+                header(&request, WINHTTP_QUERY_STATUS_CODE)
+            ),
+        ));
+    }
     let status = header(&request, WINHTTP_QUERY_STATUS_CODE).and_then(|text| text.parse().ok());
     let length = header(&request, WINHTTP_QUERY_CONTENT_LENGTH).and_then(|text| text.parse().ok());
     Ok(Answer {
@@ -209,19 +238,26 @@ struct Body {
 
 impl Read for Body {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let mut read = 0;
+        let (mut read, mut there) = (0, 0);
+        // Asked for more than has arrived, Windows would wait until all of it is there. On a slow connection that looks like silence.
+        // SAFETY: a plain question, with room for the answer.
+        unsafe { WinHttpQueryDataAvailable(self.request.0, &mut there) }?;
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-        // SAFETY: there is as much space as it is told, and nobody else uses it meanwhile.
-        unsafe {
-            WinHttpReadData(
-                self.request.0,
-                buffer.as_mut_ptr().cast(),
-                length,
-                &mut read,
-            )
-        }?;
+        let is_asked = length > 0;
+        let length = length.min(there);
+        if length > 0 {
+            // SAFETY: there is as much space as it is told, and nobody else uses it meanwhile.
+            unsafe {
+                WinHttpReadData(
+                    self.request.0,
+                    buffer.as_mut_ptr().cast(),
+                    length,
+                    &mut read,
+                )
+            }?;
+        }
         self.left = self.left.map(|left| left.saturating_sub(read.into()));
-        if read == 0 && length > 0 && self.left.is_some_and(|left| left > 0) {
+        if read == 0 && is_asked && self.left.is_some_and(|left| left > 0) {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
         Ok(read as usize)

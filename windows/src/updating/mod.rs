@@ -58,16 +58,11 @@ fn command(setup: &Path, folder: &Path) -> Command {
     // The new NaRa inherits these. Its own stay: they say which running copy the setup has to ask to quit.
     for (name, value) in environment::changes_now() {
         match value {
-            _ if is_own(&name) => {}
+            _ if environment::is_own(&name) => {}
             Some(value) => drop(command.env(name, value)),
             None => drop(command.env_remove(name)),
         }
     }
+    command.envs(environment::own());
     command
-}
-
-fn is_own(name: &str) -> bool {
-    ["NARA_", "NEXUS_"]
-        .iter()
-        .any(|start| nara_core::chars::starts_ignoring_case(name, start))
 }

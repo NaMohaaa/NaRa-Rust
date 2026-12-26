@@ -10,7 +10,6 @@ use nara_core::discovery::{
 };
 use nara_core::model::{AppCandidate, EntryKind, LaunchKind, LaunchSpec, Source};
 use std::fs::{self, File};
-use std::io::ErrorKind;
 
 pub const SHORTCUTS: [&str; 3] = [".lnk", ".url", ".appref-ms"];
 pub const LAUNCHABLE: [&str; 6] = [".lnk", ".url", ".appref-ms", ".exe", ".bat", ".cmd"];
@@ -57,8 +56,9 @@ fn is_unavailable(path: &str) -> bool {
     if fs::symlink_metadata(path).is_ok_and(|details| is_cloud_only(&details)) {
         return true;
     }
-    let is_gone = |kind| matches!(kind, ErrorKind::NotFound | ErrorKind::PermissionDenied);
-    File::open(path).is_err_and(|error| !is_gone(error.kind()))
+    // Not found and access denied. That a server is away is something else, although Rust calls it "not found" too.
+    const GONE: [Option<i32>; 2] = [Some(2), Some(5)];
+    File::open(path).is_err_and(|error| !GONE.contains(&error.raw_os_error()))
 }
 
 fn from_link(basis: AppCandidate, path: &str) -> Option<AppCandidate> {

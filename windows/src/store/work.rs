@@ -5,7 +5,7 @@ use super::bindings::{InstallProgress, InstallResult};
 use nara_core::Cancellation;
 use nara_core::log;
 use nara_core::store::StoreProgress;
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RPC_E_TIMEOUT;
@@ -84,30 +84,32 @@ impl<T: RuntimeType + 'static, P: RuntimeType + 'static> Work
     }
 }
 
-/// Passes on how far it is, and stops it when somebody wants that and it is not too late.
+/// Passes on how far it is, and stops it when somebody wants that and it is not too late. `tell` returns once the step was heard of:
+/// whoever wanted to cancel before that was told yes, so it still counts.
 pub fn watch(
     work: &IAsyncOperationWithProgress<InstallResult, InstallProgress>,
     translate: fn(InstallProgress) -> StoreProgress,
-    to: &SyncSender<StoreProgress>,
+    tell: &dyn Fn(StoreProgress),
     cancellation: &Cancellation,
 ) -> Result<InstallResult> {
     let (sender, steps) = mpsc::channel();
-    let tell = move |_: Ref<'_, _>, step: Ref<'_, InstallProgress>| {
+    let hear = move |_: Ref<'_, _>, step: Ref<'_, InstallProgress>| {
         // Nobody listens any more once it is done.
         let _ = sender.send(translate(*step));
         Ok(())
     };
-    work.SetProgress(&AsyncOperationProgressHandler::new(tell))?;
+    work.SetProgress(&AsyncOperationProgressHandler::new(hear))?;
     let (mut last, mut was_stopped) = (StoreProgress::default(), false);
     work.wait_and(None, || {
+        let before = last;
         // Only the newest matters.
         if let Some(step) = steps.try_iter().last()
             && step != last
         {
             last = step;
-            let _ = to.send(step);
+            tell(step);
         }
-        if cancellation.is_cancelled() && last.can_be_cancelled() && !was_stopped {
+        if cancellation.is_cancelled() && before.can_be_cancelled() && !was_stopped {
             was_stopped = true;
             if let Err(error) = work.stop() {
                 log::warn(format_args!("Cancelling: {error}"));

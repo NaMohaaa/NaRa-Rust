@@ -127,6 +127,32 @@ fn silence_ends_the_reading() {
     assert!(start.elapsed() < 5 * SECOND);
 }
 
+/// Slow is not silent: every part that has arrived counts.
+#[test]
+fn a_slow_answer_is_read_piece_by_piece() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/", listener.local_addr().unwrap());
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let _ = stream.read(&mut [0; 4096]).unwrap();
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\n")
+            .unwrap();
+        for byte in b"slow" {
+            thread::sleep(SECOND * 2 / 5);
+            stream.write_all(&[*byte]).unwrap();
+        }
+    });
+    let mut answer = PLAIN
+        .get(&Url::parse(&address).unwrap(), &[], SECOND)
+        .unwrap();
+    let mut space = vec![0; 128 * 1024];
+    assert_eq!(answer.body.read(&mut space).unwrap(), 1);
+    let mut rest = String::new();
+    answer.body.read_to_string(&mut rest).unwrap();
+    assert_eq!(rest, "low");
+}
+
 #[test]
 fn a_connection_that_breaks_off_is_an_error() {
     let (address, _asked) = serve(

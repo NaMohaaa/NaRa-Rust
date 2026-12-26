@@ -2,13 +2,14 @@
 
 use super::registry::Record;
 use super::*;
-use crate::system::{LinkTarget, LinkWriter, read_link};
+use crate::system::{LinkTarget, LinkWriter, read_link, system_folder};
 use crate::testing::{TestFolder, on_shell_thread};
 use nara_core::catalog::CatalogService;
 use nara_core::chars::{lower, same_ignoring_case, starts_ignoring_case};
 use nara_core::discovery::{exe_keys, file_name, is_uninstaller_file};
 use nara_core::model::{EntryKind, LaunchKind, ManualApp, Moment};
 use std::collections::{BTreeMap, HashSet};
+use std::fs::OpenOptions;
 use std::os::windows::fs::OpenOptionsExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -29,7 +30,7 @@ fn state(source: &dyn AppSource, options: &ScanOptions) -> Option<String> {
 
 /// The only link in that folder.
 fn candidate(folder: &TestFolder) -> Option<AppCandidate> {
-    let files = listing::files(folder.path(), 0, &[".lnk"]);
+    let files = listing::files(folder.path(), 0, &[".lnk"]).unwrap();
     assert_eq!(files.len(), 1);
     on_shell_thread(|| candidates::read(&files[0], Source::Desktop, None))
 }
@@ -100,7 +101,7 @@ fn files_become_candidates() {
     for name in ["My Script.bat", "notes.txt", "Setup_1.2.exe", "broken.lnk"] {
         folder.file(name);
     }
-    let files = listing::files(folder.path(), 0, &LAUNCHABLE);
+    let files = listing::files(folder.path(), 0, &LAUNCHABLE).unwrap();
     let found = on_shell_thread(|| {
         let found = files.iter();
         let found = found.filter_map(|f| candidates::read(f, Source::StartMenu, None));
@@ -187,6 +188,38 @@ fn folder_that_cannot_be_opened_does_not_hide_the_others() {
     fs::remove_dir(&odd).unwrap();
     let found: Vec<_> = found.unwrap().into_iter().map(|p| p.path).collect();
     assert_eq!(found, [program]);
+}
+
+/// A virus scanner has every new program open for a moment.
+#[test]
+fn a_program_that_was_in_use_is_looked_at_again() {
+    let folder = TestFolder::new();
+    let program = folder.at("tool.exe");
+    fs::copy(format!(r"{}\where.exe", system_folder()), &program).unwrap();
+    let in_use = OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&program)
+        .unwrap();
+    assert_eq!(program_files::inspect(&program), None);
+    drop(in_use);
+    assert!(program_files::inspect(&program).is_some());
+    let empty = folder.file("empty.exe");
+    assert_eq!(program_files::inspect(&empty), None);
+}
+
+#[test]
+fn an_extra_folder_that_is_away_does_not_hide_the_others() {
+    let folder = TestFolder::new();
+    let missing = folder.at("missing");
+    fs::create_dir_all(folder.at("here")).unwrap();
+    let options = ScanOptions {
+        extra_folders: vec![missing, folder.at("here")],
+        ..ScanOptions::default()
+    };
+    let source = program_folders::ProgramFolders;
+    let state = source.fingerprint(&options, &Cancellation::default());
+    assert_eq!(state, Ok(None));
 }
 
 #[test]

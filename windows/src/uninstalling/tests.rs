@@ -440,6 +440,58 @@ fn entries_of_the_whole_pc_are_removed_in_one_import() {
     assert_eq!(fs::read_dir(backup).unwrap().count(), 2);
 }
 
+fn lead(link: &str, folder: &str) {
+    let _ = fs::remove_dir(link);
+    fs::create_dir_all(folder).unwrap();
+    let mklink = Program::new("cmd")
+        .args(["/c", "mklink", "/J", link, folder])
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .output();
+    assert!(mklink.unwrap().status.success());
+}
+
+/// Whoever can write to Documents could lead the folder somewhere else while Windows asks for administrator rights.
+#[test]
+fn what_runs_with_all_rights_is_the_file_that_was_checked() {
+    let pc = FakePc::new();
+    let (link, evil) = (pc.test.at("link"), pc.test.at("evil"));
+    lead(&link, &pc.test.at("real"));
+    let seen = Arc::new(Mutex::new(String::new()));
+    let (into, to_swap) = (Arc::clone(&seen), (link.clone(), evil));
+    let remover = RegistryRemover {
+        needs_admin: |_| true,
+        import: Box::new(move |file| {
+            let (link, evil) = &to_swap;
+            lead(link, evil);
+            fs::create_dir_all(format!(r"{link}\one")).unwrap();
+            fs::write(format!(r"{link}\one\removal.tmp.reg"), "evil").unwrap();
+            *into.lock().unwrap() = crate::system::decode(&fs::read(file).unwrap());
+            false
+        }),
+        ..remover(&pc.places)
+    };
+    remover.remove(&[&pc.record()], &format!(r"{link}\one"));
+    let seen = seen.lock().unwrap();
+    assert!(seen.contains(&format!("[-{}]", pc.record().path)), "{seen}");
+    fs::remove_dir(&link).unwrap();
+}
+
+/// Documents can be on a server that is away. Windows then neither says that a name is free nor that it is taken.
+#[test]
+fn a_backup_folder_nobody_can_look_at_ends_the_removal() {
+    let pc = FakePc::new();
+    let places = UninstallPlaces {
+        backup_folder: pc.test.at("no|name"),
+        ..pc.places.clone()
+    };
+    let uninstaller = Uninstaller::with(places.clone(), remover(&places));
+    let plan = pc.plan();
+    let record = pc.record();
+    let removal = uninstaller.remove(&plan, &[record], None, false);
+    assert_eq!(removal.items[0].why_stayed, Some(WhyStayed::NotSaved));
+    assert!(pc.get(r"Uninstall\SuperApp", "DisplayName").is_some());
+}
+
 #[test]
 fn refused_rights_leave_the_entries_where_they_are() {
     let pc = FakePc::new();

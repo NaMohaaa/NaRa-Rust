@@ -23,7 +23,7 @@ pub use space_meter::SpaceMeter;
 
 use crate::launching;
 use crate::launching::executor::{Request, What, execute};
-use crate::system::{compare_names, is_there, on_shell_thread, parent, system_folder};
+use crate::system::{compare_names, is_gone_for_good, on_shell_thread, parent, system_folder};
 use nara_core::chars::same_ignoring_case;
 use nara_core::discovery::{is_under, same_path};
 use nara_core::launching::LaunchError;
@@ -86,7 +86,7 @@ fn is_gone(item: &Leftover) -> bool {
     if item.kind.is_registry() {
         !registry_remover::exists(item)
     } else {
-        !is_there(&item.path)
+        is_gone_for_good(&item.path)
     }
 }
 
@@ -358,7 +358,11 @@ impl Uninstaller {
         );
         let numbered = (2..).map(|number| format!("{name} ({number})"));
         let mut names = std::iter::once(name.clone()).chain(numbered);
-        names.find(|name| !is_there(name)).unwrap_or(name)
+        // Here an answer that cannot be had counts as free: Documents can be on a server that is away, and then every name would be
+        // taken. Making the folder fails after that, and nothing is removed.
+        names
+            .find(|name| std::fs::symlink_metadata(name).is_err())
+            .unwrap_or(name)
     }
 }
 

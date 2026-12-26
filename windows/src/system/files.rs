@@ -4,18 +4,26 @@
 use super::text::take;
 use nara_core::discovery::is_on_server;
 use nara_core::log;
-use std::fs;
-use std::os::windows::io::{FromRawHandle, OwnedHandle};
+use std::ffi::OsString;
+use std::fs::{self, File};
+use std::io;
+use std::os::windows::ffi::OsStringExt;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use windows::Win32::Foundation::{
-    E_ABORT, E_INVALIDARG, ERROR_ACCESS_DENIED, ERROR_CANCELLED, HWND,
+    E_ABORT, E_INVALIDARG, ERROR_ACCESS_DENIED, ERROR_CANCELLED, HANDLE, HWND,
 };
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, DELETE, FILE_ADD_FILE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    FILE_NAME_NORMALIZED, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    GetFinalPathNameByHandleW, OPEN_EXISTING,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, IBindCtx};
+use windows::Win32::System::Diagnostics::Debug::{
+    SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX, SetErrorMode,
+};
 use windows::Win32::UI::Shell::{
     FILEOPERATION_FLAGS, FOFX_ADDUNDORECORD, FOFX_REQUIREELEVATION, FOFX_SHOWELEVATIONPROMPT,
     FileOperation as ShellOperation, IFileOperation, IFileOperationProgressSink,
@@ -31,6 +39,49 @@ pub(crate) fn is_there(path: &str) -> bool {
         && fs::symlink_metadata(path)
             .err()
             .is_none_or(|error| !error.raw_os_error().is_some_and(|e| NOT_FOUND.contains(&e)))
+}
+
+/// Not there, although its drive is. A program on a drive that was pulled out is not gone.
+pub(crate) fn is_gone_for_good(path: &str) -> bool {
+    let has_drive = || match path.get(..3) {
+        Some(root) if root.ends_with(":\\") => Path::new(root).is_dir(),
+        _ => false,
+    };
+    !path.is_empty() && !is_there(path) && has_drive()
+}
+
+/// Where an open file really is, whatever its path says by now. As long as it is open without the right to delete it, nobody can move it
+/// or a folder above it.
+pub fn real_path(file: &File) -> io::Result<PathBuf> {
+    let handle = HANDLE(file.as_raw_handle());
+    let mut space = vec![0_u16; 1024];
+    loop {
+        // SAFETY: the handle is open as long as the file, and the space knows its length.
+        let length = unsafe { GetFinalPathNameByHandleW(handle, &mut space, FILE_NAME_NORMALIZED) };
+        let length = length as usize;
+        if length == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if length < space.len() {
+            return Ok(PathBuf::from(OsString::from_wide(&space[..length])));
+        }
+        space.resize(length + 1, 0);
+    }
+}
+
+/// The same without the marks that some programs do not understand.
+pub(crate) fn plain_path(path: &Path) -> Option<String> {
+    let path = path.to_str()?;
+    Some(match path.strip_prefix(r"\\?\UNC\") {
+        Some(server) => format!(r"\\{server}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_owned(),
+    })
+}
+
+/// Windows would stop the program with a question when it looks at a card reader without a card. Call it once, at the beginning.
+pub fn never_ask_for_disks() {
+    // SAFETY: a plain call.
+    unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX) };
 }
 
 /// Whether this process may move the file or folder away, judged by asking for exactly that right.
@@ -307,5 +358,41 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
 
     fn ResumeTimer(&self) -> Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::testing::TestFolder;
+
+    #[test]
+    fn what_was_on_a_drive_that_is_away_is_not_gone() {
+        let test = TestFolder::new();
+        assert!(is_gone_for_good(&test.at("nothing")));
+        assert!(!is_gone_for_good(&test.file("something")));
+        assert!(!is_gone_for_good(""));
+        let mut letters = ('D'..='Z').map(|letter| format!(r"{letter}:\"));
+        let Some(away) = letters.find(|root| !Path::new(root).exists()) else {
+            return;
+        };
+        let app = format!(r"{away}Games\app.exe");
+        assert!(!is_there(&app));
+        assert!(!is_gone_for_good(&app));
+    }
+
+    #[test]
+    fn an_open_file_knows_where_it_is() {
+        let test = TestFolder::new();
+        let name = "ق".repeat(200);
+        let deep = format!(r"\\?\{}", test.at(&[&*name; 6].join(r"\")));
+        fs::create_dir_all(&deep).unwrap();
+        let path = format!(r"{deep}\file.txt");
+        fs::write(&path, "x").unwrap();
+        let file = File::open(&path).unwrap();
+        assert_eq!(real_path(&file).unwrap(), fs::canonicalize(&path).unwrap());
+        assert_eq!(plain_path(Path::new(r"\\?\C:\a")).unwrap(), r"C:\a");
+        assert_eq!(plain_path(Path::new(r"\\?\UNC\a\b")).unwrap(), r"\\a\b");
     }
 }

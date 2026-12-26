@@ -2,7 +2,8 @@
 
 use crate::launching::executor::{Request, What, start};
 use crate::system::{
-    Hive, Key, decode, delete_key, delete_value, on_shell_thread, system_folder, wait_for,
+    Hive, Key, decode, delete_key, delete_value, on_shell_thread, plain_path, real_path,
+    system_folder, wait_for,
 };
 use nara_core::chars::{contains_ignoring_case, first};
 use nara_core::log;
@@ -81,7 +82,8 @@ impl RegistryRemover {
         let content = to_utf16(&removal_file(items));
         let import = || -> io::Result<bool> {
             fs::write(&file, &content)?;
-            // Held open until it is done: what runs with administrator rights must be what was written here.
+            // Held open until it is done: what runs with administrator rights must be what was written here. And it is called by the
+            // name that it really has, because a folder above it could be a link that leads somewhere else a moment later.
             let mut hold = OpenOptions::new()
                 .read(true)
                 .share_mode(FILE_SHARE_READ.0)
@@ -91,7 +93,9 @@ impl RegistryRemover {
             if written != content {
                 return Err(io::Error::other("somebody else wrote to it"));
             }
-            let was_allowed = (self.import)(&file);
+            let real = plain_path(&real_path(&hold)?);
+            let real = real.ok_or_else(|| io::Error::other("its path is no text"))?;
+            let was_allowed = (self.import)(&real);
             drop(hold);
             Ok(was_allowed)
         };

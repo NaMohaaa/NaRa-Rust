@@ -95,11 +95,7 @@ fn answer(rule: &str, q: &Value) -> Value {
             write(&path, &q[2]);
             write(&data.paths.packs(), &q[3]);
             let (settings, library) = (Arc::new(data.settings()), Arc::new(data.library()));
-            let mut answer = import(&data, &path, settings, library);
-            if q[4] == true {
-                answer["review"].take();
-            }
-            answer
+            import(&data, &path, settings, library)
         }
         "appVersion" => {
             let (a, b) = (q[0].as_str(), q[1].as_str());

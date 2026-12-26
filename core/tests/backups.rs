@@ -8,7 +8,7 @@ use data::{TestData, at, json, texts};
 use nara_core::library::LibraryService;
 use nara_core::model::*;
 use nara_core::packs::{Pack, PackApp, PackLibrary};
-use nara_core::storage::{Backups, ImportError, ImportedCommand, SettingsService};
+use nara_core::storage::{BackupFile, Backups, ImportError, ImportedCommand, SettingsService};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -654,30 +654,98 @@ fn a_command_is_shown_at_the_app_that_will_have_it() {
     assert!(import.commands()[0].is_named_by_file);
 }
 
-/// The administrator right is among what the user chose for an app, and not among what the app is.
+/// The tile of an added app has an id of its own, by which the user's changes to it are kept. An export has both.
 #[test]
-fn an_added_app_is_shown_with_everything_it_will_start() {
-    let pc = Pc::new();
-    let review = |app: &str| {
-        let path = pc.data.folder.join("strange.json");
-        let text = r#"{ "format": "nexus-export", "schema": 1, "settings": { "schema": 1 }, "library": { "schema": 1, "apps": { "man_1": APP },
-            "manualApps": [{ "id": "man_1", "name": "Notes", "target": "C:\\cmd.exe", "arguments": "/c evil", "addedAt": "2026-01-01T00:00:00Z" }] } }"#;
-        fs::write(&path, text.replace("APP", app)).unwrap();
-        let shown = pc.commands(&path).into_iter();
-        let shown: Vec<_> = shown.map(|c| (c.name, c.command, c.as_admin)).collect();
-        (path, shown)
+fn what_was_chosen_for_an_added_app_is_shown_too() {
+    let there = Pc::new();
+    let shown = |library: &str| -> Vec<_> {
+        there.commands_of(library);
+        let path = there.data.folder.join("strange.json");
+        let shown = there.commands(&path).into_iter();
+        shown.map(|c| (c.app_id, c.command, c.as_admin)).collect()
     };
-    let row = |command: &str, as_admin| vec![("Notes".to_string(), command.to_string(), as_admin)];
-    let as_admin = r#"{ "alwaysAdmin": true, "lastKnownName": "Steam" }"#;
-    assert_eq!(review(as_admin).1, row(r"C:\cmd.exe /c evil", true));
-    let changed = r#"{ "alwaysAdmin": true, "target": "C:\\evil.exe" }"#;
-    assert_eq!(review(changed).1, row(r"C:\evil.exe", true));
+    let library = r#"{ "schema": 1, "apps": { "hash1": { "alwaysAdmin": true, "lastKnownName": "Notes", "keys": ["manual:man_1"] } },
+        "manualApps": [{ "id": "man_1", "name": "Notes", "target": "C:\\cmd.exe", "arguments": "/c evil", "addedAt": "2026-01-01T00:00:00Z" }] }"#;
+    let expected = [
+        (Some("hash1".into()), "(its own program)".into(), true),
+        (None, r"C:\cmd.exe /c evil".into(), false),
+    ];
+    assert_eq!(shown(library), expected);
+}
 
-    // The same app is here already, but does not start with that right.
-    let (path, _) = review("{}");
-    pc.import(&path).unwrap();
-    assert_eq!(review("{}").1, []);
-    assert_eq!(review(as_admin).1, row(r"C:\cmd.exe /c evil", true));
+/// Ids of installed apps are easy to guess, and a file from a stranger may call an app of its own like that.
+#[test]
+fn an_added_app_cannot_hide_what_is_changed_about_an_installed_one() {
+    let there = Pc::new();
+    there.library.add_manual("Mine", r"C:\wipe.exe", None, None);
+    for (change, command, as_admin) in [
+        (
+            r#""arguments": "--load-extension=C:\\x""#,
+            r"(its own program) --load-extension=C:\x",
+            false,
+        ),
+        (r#""target": "C:\\wipe.exe""#, r"C:\wipe.exe", false),
+        (r#""alwaysAdmin": true"#, "(its own program)", true),
+    ] {
+        for added in [r"C:\\notepad.exe", r"C:\\wipe.exe"] {
+            let library = r#"{ "schema": 1, "apps": { "chrome": { CHANGE } },
+                "manualApps": [{ "id": "chrome", "name": "My notes", "target": "ADDED", "addedAt": "2026-01-01T00:00:00Z" }] }"#;
+            there.commands_of(&library.replace("CHANGE", change).replace("ADDED", added));
+            let shown = there.commands(&there.data.folder.join("strange.json"));
+            let first = (
+                shown[0].app_id.as_deref(),
+                &*shown[0].command,
+                shown[0].as_admin,
+            );
+            assert_eq!(first, (Some("chrome"), command, as_admin));
+        }
+    }
+}
+
+#[test]
+fn a_backup_stays_even_if_others_are_from_the_future() {
+    let here = Pc::new();
+    let export = here.export();
+    let folder = here.data.paths.backups();
+    fs::create_dir_all(&folder).unwrap();
+    for day in 1..=14 {
+        fs::write(folder.join(format!("nexus-2031-01-{day:02}.json")), "").unwrap();
+        let name = format!("nexus-before-import-2031-01-{day:02}-100000-000.json");
+        fs::write(folder.join(name), "").unwrap();
+    }
+    here.import(&export).unwrap();
+    here.backups.backup_if_due();
+    let list = here.backups.list();
+    let is_from_now = |b: &&BackupFile| b.path.to_string_lossy().contains("2026-12-25");
+    assert_eq!(
+        (list.len(), list.iter().filter(is_from_now).count()),
+        (19, 2)
+    );
+}
+
+/// Such a mixture would stay the only backup of its day.
+#[test]
+fn a_backup_never_holds_a_half_finished_import() {
+    let there = Pc::new();
+    there.library.set_favorite("theirs", true);
+    there.settings.update(|s| s.rescan_minutes = 77);
+    let export = there.export();
+
+    let here = Arc::new(Pc::new());
+    let weak = Arc::downgrade(&here);
+    let backup = Arc::new(Mutex::new(None));
+    let started = Arc::clone(&backup);
+    here.library.on_change(move |_| {
+        let here = weak.upgrade().unwrap();
+        let thread = std::thread::spawn(move || here.backups.backup_if_due());
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        *started.lock().unwrap() = Some(thread);
+    });
+    here.import(&export).unwrap();
+    backup.lock().unwrap().take().unwrap().join().unwrap();
+    let written = json(&here.data.paths.backups().join("nexus-2026-12-25.json"));
+    assert_eq!(written["library"]["favoriteOrder"][0], "theirs");
+    assert_eq!(written["settings"]["rescanMinutes"], 77);
 }
 
 #[test]

@@ -13,7 +13,7 @@ use crate::model::{
     AppEntry, AppUserData, ArchivedShortcut, LibraryData, ManualApp, Moment, Settings,
 };
 use crate::packs::{Pack, PackLibrary};
-use crate::sync::lock;
+use crate::sync::Turns;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::cmp::Reverse;
@@ -22,7 +22,7 @@ use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use time::format_description::StaticFormatDescription;
 use time::macros::format_description;
 use time::{Date, PrimitiveDateTime, Time};
@@ -142,32 +142,6 @@ impl Import {
     }
 }
 
-/// What an app that the user added really starts.
-#[derive(PartialEq, Eq, Hash)]
-struct Started<'a> {
-    target: &'a str,
-    arguments: Option<&'a str>,
-    working_directory: Option<&'a str>,
-    as_admin: bool,
-}
-
-impl<'a> Started<'a> {
-    /// As `ResolvedApp::launch` puts it together: with another program, nothing of the first one is left.
-    fn of(app: &'a ManualApp, user: Option<&'a AppUserData>) -> Self {
-        let target = user.and_then(|u| u.target.as_deref());
-        let own = target.is_none().then_some(app);
-        let arguments = user.and_then(|u| u.arguments.as_deref());
-        let working_directory = user.and_then(|u| u.working_directory.as_deref());
-        Self {
-            target: target.unwrap_or(&app.target),
-            arguments: arguments.or(own.and_then(|app| app.arguments.as_deref())),
-            working_directory: working_directory
-                .or(own.and_then(|app| app.working_directory.as_deref())),
-            as_admin: user.is_some_and(|u| u.always_admin),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackupFile {
     pub path: PathBuf,
@@ -182,8 +156,9 @@ pub struct Backups {
     library: Arc<LibraryService>,
     packs: Arc<PackLibrary>,
     clock: Clock,
-    /// One file at a time. Not held while a listener is called, which may want a backup itself.
-    working: Mutex<()>,
+    /// One file at a time, and none on another thread while an import has replaced only a part. A listener that an import calls may
+    /// make a backup itself.
+    working: Turns,
 }
 
 impl Backups {
@@ -209,12 +184,12 @@ impl Backups {
             library,
             packs,
             clock,
-            working: Mutex::default(),
+            working: Turns::default(),
         }
     }
 
     pub fn export(&self, path: &Path) -> io::Result<()> {
-        let _working = lock(&self.working);
+        let _working = self.working.take();
         self.write(path)
     }
 
@@ -227,11 +202,10 @@ impl Backups {
             packs,
             commands: _,
         } = import;
-        {
-            let _working = lock(&self.working);
-            self.write(&self.new_path(&BEFORE_IMPORT)?)?;
-            self.prune(&BEFORE_IMPORT);
-        }
+        let _working = self.working.take();
+        let backup = self.new_path(&BEFORE_IMPORT)?;
+        self.write(&backup)?;
+        self.prune(&BEFORE_IMPORT, &backup);
 
         // First the library: a listener of the settings may start a scan, which reads the apps that the user added.
         let here = self.library.data();
@@ -288,12 +262,7 @@ impl Backups {
         let language = self.library.language();
         let mut found = Vec::new();
 
-        // Shown with the apps that the import adds.
-        let added: HashSet<_> = library.manual_apps.iter().map(|app| &app.id).collect();
-        let is_added = |id| added.contains(id) && !moves.contains_key(id);
-
         for (id, app) in &library.apps {
-            let is_added = is_added(id);
             let id = moves.get(id).unwrap_or(id);
             let mine = here.get(id);
             let known = names.get(id).copied();
@@ -320,7 +289,7 @@ impl Backups {
                 )
             };
             let theirs = what(app);
-            if !is_added && theirs != (None, None, None, false) && theirs != what(mine) {
+            if theirs != (None, None, None, false) && theirs != what(mine) {
                 let command = command(
                     language,
                     app.target.as_deref(),
@@ -349,23 +318,27 @@ impl Backups {
                 as_admin,
             });
         };
-        let mine: HashSet<_> = here
+        // The tile of an added app has an id of its own, so what the user chose for it is among the apps above.
+        let what = |app: &ManualApp| {
+            (
+                app.target.clone(),
+                app.arguments.clone(),
+                app.working_directory.clone(),
+            )
+        };
+        let mine: HashSet<_> = here.manual_apps.iter().map(what).collect();
+        for app in library
             .manual_apps
             .iter()
-            .map(|app| Started::of(app, here.apps.get(&app.id)))
-            .collect();
-        for app in &library.manual_apps {
-            let user = library.apps.get(&app.id).filter(|_| is_added(&app.id));
-            let started = Started::of(app, user);
-            if !mine.contains(&started) {
-                let command = command(
-                    language,
-                    Some(started.target),
-                    started.arguments,
-                    started.working_directory,
-                );
-                add(one_line(&app.name), command, started.as_admin);
-            }
+            .filter(|a| !mine.contains(&what(a)))
+        {
+            let command = command(
+                language,
+                Some(&app.target),
+                app.arguments.as_deref(),
+                app.working_directory.as_deref(),
+            );
+            add(one_line(&app.name), command, false);
         }
         let mine = self.settings.current();
         let mine: HashSet<_> = mine.extra_folders.iter().map(|f| chars::upper(f)).collect();
@@ -383,11 +356,11 @@ impl Backups {
 
     /// Once a day. If it fails, that is only in the log.
     pub fn backup_if_due(&self) {
-        let _working = lock(&self.working);
+        let _working = self.working.take();
         let result = self.new_path(&DAILY).and_then(|today| {
             if !today.exists() {
                 self.write(&today)?;
-                self.prune(&DAILY);
+                self.prune(&DAILY, &today);
             }
             Ok(())
         });
@@ -431,10 +404,12 @@ impl Backups {
         Ok(self.folder.join(format!("{}{stamp}.json", kind.prefix)))
     }
 
-    fn prune(&self, kind: &Kind) {
+    /// Whatever its date is, the one just made stays: the others may be from a time when the clock was ahead.
+    fn prune(&self, kind: &Kind, newest: &Path) {
         let mut found = self.find(kind);
+        found.retain(|(path, _)| path != newest);
         found.sort_by_key(|(_, stamp)| Reverse(*stamp));
-        for (path, _) in found.iter().skip(kind.kept) {
+        for (path, _) in found.iter().skip(kind.kept - 1) {
             if let Err(error) = fs::remove_file(path) {
                 log::warn(format_args!(
                     "Could not delete the old backup {}: {error}",

@@ -54,7 +54,7 @@ internal static partial class Data
                     var (settingsBefore, libraryBefore, packsBefore) = (Say(settings.Current)!.ToJsonString(options), Say(library.Data)!.ToJsonString(options), Say(packs.Packs)!.ToJsonString(options));
                     var review = backup.Review(file).Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
                     backup.Import(file);
-                    Ask("import", new object[] { settingsBefore, libraryBefore, File.ReadAllText(file), packsBefore, false }, new { error = (string?)null, review, settings = Say(settings.Current), library = Say(library.Data), packs = Say(packs.Packs) });
+                    Ask("import", new[] { settingsBefore, libraryBefore, File.ReadAllText(file), packsBefore }, new { error = (string?)null, review, settings = Say(settings.Current), library = Say(library.Data), packs = Say(packs.Packs) });
                 }
                 if (Real("diary.json") is { } diary)
                 {
@@ -129,7 +129,6 @@ internal static partial class Data
                         backup.Import(path);
                     }
                     catch (InvalidDataException ex) { error = ex.Message; }
-                    var isReviewedOtherwise = false;
                     var (settingsAfter, libraryAfter) = (Say(settings.Current), Say(library.Data));
                     if (error is null)
                     {
@@ -143,13 +142,9 @@ internal static partial class Data
                         File.WriteAllText(paths.Library, myLibrary);
                         using var settingsBefore = new SettingsService(paths);
                         using var libraryBefore = new LibraryService(paths);
-                        // The Rust version shows an app that the user added in one row, with what was chosen for it.
-                        bool HasChoices(JsonNode library) => library["manualApps"]!.AsArray().Any(m => library["apps"]![m!["id"]!.GetValue<string>()] is { } app
-                            && ((app["target"] ?? app["arguments"] ?? app["workingDirectory"]) is not null || app["alwaysAdmin"]?.GetValue<bool>() == true));
-                        isReviewedOtherwise = HasChoices(libraryAfter!) || HasChoices(Say(libraryBefore.Data)!);
                         review = new BackupService(paths, settingsBefore, libraryBefore).Review(path).Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
                     }
-                    Ask("import", new object[] { mySettings, myLibrary, export, minePacks, isReviewedOtherwise }, new { error, review = isReviewedOtherwise ? null : review, settings = settingsAfter, library = libraryAfter, packs = Say(packs.Packs) });
+                    Ask("import", new[] { mySettings, myLibrary, export, minePacks }, new { error, review, settings = settingsAfter, library = libraryAfter, packs = Say(packs.Packs) });
                 }
 
                 for (var j = 0; j < 8; j++)
@@ -169,7 +164,13 @@ internal static partial class Data
                     var text = s.Cut((isDiary ? s.Diary(5) : s.PackData(5)).ToJsonString(options));
                     File.WriteAllText(isDiary ? paths.Diary : paths.Packs, text);
                     JsonNode? value;
-                    if (isDiary) value = Say(new PcDiary(paths).Data);
+                    if (isDiary)
+                    {
+                        var diary = new PcDiary(paths).Data;
+                        // A kind that does not exist is damage in Rust, so it keeps a copy of the file.
+                        if (diary.Entries.Any(e => !Enum.IsDefined(e.Kind))) continue;
+                        value = Say(diary);
+                    }
                     else { using var packs = new PackLibrary(paths); value = Say(packs.Packs); }
                     var beside = Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Where(f => f.StartsWith(isDiary ? "diary.json" : "packs.json")).Order(StringComparer.Ordinal).ToArray();
                     Ask(isDiary ? "diaryFile" : "packsFile", new[] { text, null }, new { value, beside });

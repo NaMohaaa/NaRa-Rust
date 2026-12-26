@@ -99,7 +99,8 @@ fn is_glyph(text: &str) -> bool {
     )
 }
 
-/// One line without invisible signs, some of which turn the direction of writing around. `None` if nothing is left.
+/// One line without invisible signs, some of which turn the direction of writing around. `None` if
+/// nothing is left to see.
 pub fn line(text: &str, longest: usize) -> Option<String> {
     use GeneralCategory::{Control, Format, PrivateUse, Unassigned};
     let mut line = String::new();
@@ -123,5 +124,6 @@ pub fn line(text: &str, longest: usize) -> Option<String> {
         line.push(sign);
     }
     line.truncate(line.trim_end().len());
-    (!line.is_empty()).then_some(line)
+    let is_seen = |c| !chars::is_invisible(c) && !chars::is_empty_sign(c);
+    line.contains(is_seen).then_some(line)
 }

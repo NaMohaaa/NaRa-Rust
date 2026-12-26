@@ -166,6 +166,19 @@ fn names_are_cut_between_letters() {
     assert_eq!(line(&(a(59) + "😀b"), 60), Some(a(59)));
     assert_eq!(line("  لعبة \t 😀 ", 60).as_deref(), Some("لعبة 😀"));
     assert_eq!(line(" \u{200E}\u{2069}\r\n", 60), None);
+    // Signs that nobody sees, though Unicode calls them letters, symbols and marks. In an emoji they have a meaning.
+    for unseen in [
+        "\u{3164}",
+        "\u{2800} \u{2800}",
+        "\u{34F}",
+        "\u{FE0F}\u{115F}",
+    ] {
+        assert_eq!(line(unseen, 60), None);
+    }
+    assert_eq!(
+        line("Love ❤\u{FE0F}", 60).as_deref(),
+        Some("Love ❤\u{FE0F}")
+    );
     assert!(!is_store_id(&format!("A.{}", "b".repeat(127))));
     assert!(is_store_id(&format!("A.{}", "b".repeat(126))));
 }
@@ -201,6 +214,21 @@ fn packs_are_kept_changed_and_deleted() {
         ..sample()
     };
     assert_eq!(packs.packs, [expected]);
+}
+
+#[test]
+fn no_pack_is_one_too_many() {
+    let data = TestData::new();
+    let library = data.packs();
+    for _ in 0..230 {
+        library.save(sample());
+    }
+    let kept = library.data();
+    drop(library);
+    assert_eq!(data.packs().data().packs, kept.packs);
+    let library = data.packs();
+    library.replace(kept.packs.clone());
+    assert_eq!(library.data().packs.len(), 230);
 }
 
 #[test]

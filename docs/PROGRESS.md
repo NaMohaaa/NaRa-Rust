@@ -83,8 +83,8 @@ Different on purpose:
 - A file with the same name twice in one object is read, and the last one counts. The C# version gives up on it when it also needs a repair.
 - Half of a character written as an escape ("\ud800") makes the whole file damaged, and 128 nested levels are allowed instead of 64.
 - Letters are written as they are and not as escapes. Both versions read both.
-- An app that the user added by hand is shown once in the review of an import, with everything the user chose for it. The C# version shows what
-  the app is and leaves out its changed command and its administrator right.
+- The backup made just now is never the one that is deleted because there are too many. The C# version deletes it at once if the clock was
+  ahead for a while and enough backups have later dates.
 - The folder of the data, sorting names in the way of the Windows language, and recognizing NaRa's own programs come with the Windows part. The
   Rust version gets a folder of its own, so that it can never change the files of the C# version.
 
@@ -93,11 +93,17 @@ Different on purpose:
 - The C# tests of the diary, the packs and the shelf pass under the same names. The one about the icons of the shelf comes with the interface.
 - `compare/csharp` makes PCs on which apps, games, startup entries, drives and the clock change at random for 40 scans, and asks the C# version
   after each of them. 2,000 such PCs (seeds 1 to 8), 80,000 scans: **no difference** in any line of the diary or anything it remembers. 10,000
-  questions about what the page shows, and random pack files, damaged diaries and exports with packs (seeds 61 to 63) gave none either.
+  questions about what the page shows, and random pack files, damaged diaries and exports with packs (seeds 61 to 63 and 71 to 73) gave none either.
 - The comparison found one mistake, fixed: a file of packs with a schema number of the wrong type left no `.damaged` copy.
+- Reviews found what the comparison cannot see, all fixed: an app in a file from a stranger could hide what the import changes about an installed
+  one; a daily backup made during an import held half of it; and a midnight that the clock skips, as in Cuba, Chile and the Azores, counted to
+  the day before. Of the 1,630,512 midnights from 2000 to 2030 in 144 time zones one is still on the wrong day (Samoa, 1 January 2012); in
+  .NET it is 15.
 
 Different on purpose:
 
+- A user can have more than 200 packs. The C# version saves them, and drops the newest at the next start.
+- A name of nothing but signs that nobody can see, such as U+3164, counts as no name.
 - A line of an unknown kind, written as a number, is left out. The C# version keeps the number and has no text for it.
 - A startup entry that Windows names twice counts once. "Today" and "a week" go by the date, also on the day the clocks change.
 

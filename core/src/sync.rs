@@ -1,9 +1,44 @@
+use std::marker::PhantomData;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock};
+use std::thread::{self, ThreadId};
 
 /// What a mutex guards is replaced as a whole, so it is intact even if a thread panicked while holding it.
 pub fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// One thread at a time. The one whose turn it is may take another, so what it calls can call back.
+#[derive(Default)]
+pub struct Turns {
+    current: Mutex<Option<(ThreadId, usize)>>,
+    is_free: Condvar,
+}
+
+/// Has to be dropped by the thread that took it.
+pub struct Turn<'a>(&'a Turns, PhantomData<*const ()>);
+
+impl Turns {
+    pub fn take(&self) -> Turn<'_> {
+        let me = thread::current().id();
+        let is_taken = |current: &mut Option<(ThreadId, _)>| current.is_some_and(|c| c.0 != me);
+        let waited = self.is_free.wait_while(lock(&self.current), is_taken);
+        let mut current = waited.unwrap_or_else(PoisonError::into_inner);
+        *current = Some((me, current.map_or(0, |(_, count)| count) + 1));
+        Turn(self, PhantomData)
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        let mut current = lock(&self.0.current);
+        *current = current
+            .map(|(thread, count)| (thread, count - 1))
+            .filter(|&(_, count)| count > 0);
+        if current.is_none() {
+            self.0.is_free.notify_one();
+        }
+    }
 }
 
 /// A value that is swapped as a whole. Readers keep the one they got for as long as they like.

@@ -8,7 +8,6 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-const MOST_PACKS: usize = 200;
 const SCHEMA: i32 = 1;
 
 /// packs.json: the user's own packs. Read when somebody asks for them, not when NaRa starts.
@@ -120,7 +119,6 @@ impl PackLibrary {
 fn sanitize(packs: Vec<Pack>, language: Language) -> Vec<Pack> {
     let packs = packs.into_iter().filter(|p| !is_blank(Some(&p.id)));
     unique_by(packs, |p| p.id.clone())
-        .take(MOST_PACKS)
         .map(|pack| rules::sanitize(pack, language))
         .collect()
 }

@@ -23,9 +23,20 @@ impl Moment {
 
     /// What a clock on the wall of this PC showed at some time.
     pub fn local(wall: PrimitiveDateTime) -> Self {
-        // The offset of the hour before a change of the clock differs from the one after it, so the first answer is checked.
-        let nearly = wall.assume_offset(local_offset(wall.assume_utc()));
-        wall.assume_offset(local_offset(nearly)).into()
+        Self::on_wall(wall, local_offset)
+    }
+
+    /// When the clock is changed, some times are skipped and others come twice. Both count as standard time, as in .NET: a skipped
+    /// midnight is then the first moment of its day, and not the last hour of the day before.
+    fn on_wall(wall: PrimitiveDateTime, offset_at: impl Fn(OffsetDateTime) -> UtcOffset) -> Self {
+        let near = wall.assume_utc();
+        let before = offset_at(near.saturating_sub(Duration::DAY));
+        let after = offset_at(near.saturating_add(Duration::DAY));
+        let (standard, summer) = (before.min(after), before.max(after));
+        let is_right = |offset| offset_at(wall.assume_offset(offset)) == offset;
+        let is_summer = is_right(summer) && !is_right(standard);
+        let offset = if is_summer { summer } else { standard };
+        wall.assume_offset(offset).into()
     }
 
     /// The forms of ISO 8601 that the C# version reads: seconds, their fraction and the offset may be missing, and even the time.
@@ -211,9 +222,88 @@ impl<'de> Deserialize<'de> for Moment {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use time::macros::datetime;
+
+    #[test]
+    fn a_time_that_the_clock_skips_stays_on_its_day() {
+        // One hour ahead between these moments.
+        let clock = |standard: i8, from: OffsetDateTime, to: OffsetDateTime| {
+            move |at: OffsetDateTime| {
+                let hours = standard + i8::from((from..to).contains(&at));
+                UtcOffset::from_hms(hours, 0, 0).unwrap()
+            }
+        };
+        let summer = |standard, from: (Month, u8, u8), to: (Month, u8, u8)| {
+            let at = |(month, day, hour)| {
+                let date = Date::from_calendar_date(2026, month, day).unwrap();
+                date.with_hms(hour, 0, 0).unwrap().assume_utc()
+            };
+            clock(standard, at(from), at(to))
+        };
+        let havana = summer(-5, (Month::March, 8, 5), (Month::November, 1, 5));
+        let new_york = summer(-5, (Month::March, 8, 7), (Month::November, 1, 6));
+        let cairo = summer(2, (Month::April, 23, 22), (Month::October, 29, 21));
+        for (wall, clock, expected) in [
+            // Skipped …
+            (
+                datetime!(2026-03-08 0:00),
+                &havana as &dyn Fn(_) -> _,
+                "2026-03-08T00:00:00-05:00",
+            ),
+            (
+                datetime!(2026-03-08 2:30),
+                &new_york,
+                "2026-03-08T02:30:00-05:00",
+            ),
+            (
+                datetime!(2026-04-24 0:00),
+                &cairo,
+                "2026-04-24T00:00:00+02:00",
+            ),
+            // … there twice …
+            (
+                datetime!(2026-11-01 0:30),
+                &havana,
+                "2026-11-01T00:30:00-05:00",
+            ),
+            (
+                datetime!(2026-11-01 1:30),
+                &new_york,
+                "2026-11-01T01:30:00-05:00",
+            ),
+            // … and right before and after.
+            (
+                datetime!(2026-03-07 23:59),
+                &havana,
+                "2026-03-07T23:59:00-05:00",
+            ),
+            (
+                datetime!(2026-03-08 1:00),
+                &havana,
+                "2026-03-08T01:00:00-04:00",
+            ),
+            (
+                datetime!(2026-10-31 23:59),
+                &havana,
+                "2026-10-31T23:59:00-04:00",
+            ),
+            (
+                datetime!(2026-11-01 1:00),
+                &havana,
+                "2026-11-01T01:00:00-05:00",
+            ),
+            (
+                datetime!(2026-07-01 12:00),
+                &cairo,
+                "2026-07-01T12:00:00+03:00",
+            ),
+        ] {
+            assert_eq!(Moment::on_wall(wall, clock).to_string(), expected);
+        }
+    }
 
     /// Files can hold any date, and on a PC west of London the last one is already in the year 10000.
     #[test]
@@ -221,6 +311,7 @@ mod tests {
         local_offset(datetime!(9999-12-31 23:59:59 -5));
         local_offset(datetime!(0001-01-01 00:00:00 +14));
         Moment::local(datetime!(9999-12-31 23:59:59));
+        Moment::local(datetime!(0001-01-01 00:00:00));
         let far = UNIX_EPOCH + std::time::Duration::from_secs(400_000_000_000);
         assert_eq!(Moment::of_file(far), None);
     }

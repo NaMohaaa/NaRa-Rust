@@ -19,6 +19,7 @@ mod tests;
 mod url_file;
 
 pub(crate) use candidates::LAUNCHABLE;
+pub(crate) use listing::is_cloud_only;
 pub use probe::DiskProbe;
 pub(crate) use probe::is_remote;
 pub use program_files::inspect;

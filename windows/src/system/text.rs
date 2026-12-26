@@ -13,6 +13,12 @@ use windows::core::{HSTRING, PWSTR};
 /// Room for a text that Windows writes.
 pub(crate) struct Buffer(Vec<u16>);
 
+impl From<Vec<u16>> for Buffer {
+    fn from(units: Vec<u16>) -> Self {
+        Self(units)
+    }
+}
+
 impl Buffer {
     pub fn new(length: usize) -> Self {
         Self(vec![0; length])

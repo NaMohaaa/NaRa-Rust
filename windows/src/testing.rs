@@ -1,11 +1,11 @@
 #![allow(clippy::unwrap_used)]
 
-use crate::system::{Apartment, LinkWriter};
+pub use crate::system::on_shell_thread;
+use crate::system::{LinkTarget, LinkWriter};
 use nara_core::storage::Paths;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::thread;
 
 /// A temporary folder that removes itself. Its name has a space and Arabic in it, because real ones do.
 pub struct TestFolder(PathBuf);
@@ -51,7 +51,7 @@ impl TestFolder {
 
     pub fn link(&self, name: &str, target: &str) -> String {
         let plain = LinkWriter {
-            target,
+            target: LinkTarget::Path(target),
             arguments: None,
             working_directory: None,
             description: None,
@@ -95,13 +95,4 @@ impl Drop for TestFolder {
         // Somebody may still hold it for a moment; Windows cleans up there anyway.
         let _ = fs::remove_dir_all(&self.0);
     }
-}
-
-/// On a thread like the ones the sources get.
-pub fn on_shell_thread<T: Send>(work: impl FnOnce() -> T + Send) -> T {
-    let work = || {
-        let _apartment = Apartment::enter().unwrap();
-        work()
-    };
-    thread::scope(|scope| scope.spawn(work).join().unwrap())
 }

@@ -6,6 +6,7 @@ pub mod chars;
 pub mod diary;
 pub mod discovery;
 pub mod language;
+pub mod launching;
 pub mod library;
 pub mod log;
 pub mod model;

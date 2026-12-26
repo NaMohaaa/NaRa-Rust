@@ -3,6 +3,8 @@
 #![cfg(windows)]
 
 pub mod discovery;
+pub mod icons;
+pub mod launching;
 pub mod system;
 #[cfg(test)]
 mod testing;

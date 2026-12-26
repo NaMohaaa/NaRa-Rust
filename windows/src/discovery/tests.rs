@@ -2,7 +2,7 @@
 
 use super::registry::Record;
 use super::*;
-use crate::system::{LinkWriter, read_link};
+use crate::system::{LinkTarget, LinkWriter, read_link};
 use crate::testing::{TestFolder, on_shell_thread};
 use nara_core::catalog::CatalogService;
 use nara_core::chars::{lower, same_ignoring_case, starts_ignoring_case};
@@ -41,7 +41,7 @@ fn reads_everything_from_a_link_with_non_latin_names() {
     let folder = TestFolder::new();
     let exe = folder.file(r"برنامج 日本語\تشغيل.exe");
     let link = LinkWriter {
-        target: &exe,
+        target: LinkTarget::Path(&exe),
         arguments: Some("--mode \"وضع خاص\" -x"),
         working_directory: Some(folder.path()),
         description: Some("وصف"),
@@ -194,7 +194,7 @@ fn manual_apps_follow_shortcuts_and_urls() {
     let folder = TestFolder::new();
     let exe = folder.file("tool.exe");
     let link = LinkWriter {
-        target: &exe,
+        target: LinkTarget::Path(&exe),
         arguments: Some("-a"),
         working_directory: None,
         description: None,

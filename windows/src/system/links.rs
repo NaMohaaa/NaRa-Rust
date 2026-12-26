@@ -1,8 +1,10 @@
+use super::items::ItemList;
 use super::text::{Buffer, as_path, expand, load_indirect, take};
+use crate::launching::is_packaged;
 use nara_core::chars::rest_ignoring_case;
 use nara_core::log;
 use nara_core::model::looks_like_uri;
-use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Foundation::{HWND, PROPERTYKEY};
 use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
 use windows::Win32::System::ApplicationInstallationAndServicing::{
     INSTALLSTATE_LOCAL, MsiGetComponentPathW, MsiGetShortcutTargetW,
@@ -15,7 +17,7 @@ use windows::Win32::System::Variant::{VT_BSTR, VT_LPWSTR};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     IShellLinkDataList, IShellLinkW, SHGetNameFromIDList, SIGDN_DESKTOPABSOLUTEPARSING,
-    SLDF_HAS_DARWINID, SLGP_RAWPATH, ShellLink,
+    SLDF_HAS_DARWINID, SLGP_RAWPATH, SLR_NO_UI, SLR_NOUPDATE, ShellLink,
 };
 use windows::core::{GUID, HSTRING, Interface, Result};
 
@@ -77,9 +79,8 @@ fn open_link(path: &str) -> Result<IShellLinkW> {
 fn read(path: &str, link: &IShellLinkW) -> Result<Link> {
     // SAFETY: a call without arguments.
     let flags = unsafe { link.cast::<IShellLinkDataList>()?.GetFlags() }.unwrap_or(0);
-    let is_from_installer = flags & SLDF_HAS_DARWINID.0.cast_unsigned() != 0;
-    let advertised = is_from_installer.then(|| advertised_target(path)).flatten();
-    let is_advertised = advertised.is_some();
+    let is_advertised = flags & SLDF_HAS_DARWINID.0.cast_unsigned() != 0;
+    let advertised = is_advertised.then(|| advertised_target(path)).flatten();
 
     let ask = |question: &dyn Fn(&mut [u16]) -> Result<()>| {
         let mut buffer = Buffer::new(ROOM);
@@ -97,7 +98,9 @@ fn read(path: &str, link: &IShellLinkW) -> Result<Link> {
     let mut aumid = property(&store, &APP_ID);
     let (mut uri, mut shell_target) = (None, None);
     if let (None, Some(name)) = (&target, name_of_item(link)) {
-        if let Some(app) = rest_ignoring_case(&name, APPS_FOLDER) {
+        // Shortcuts made from the id itself give back the bare id.
+        let app = rest_ignoring_case(&name, APPS_FOLDER);
+        if let Some(app) = app.or_else(|| is_packaged(&name).then_some(&name)) {
             aumid.get_or_insert_with(|| app.to_owned());
         } else if let Some(file) = as_path(&name) {
             target = Some(file);
@@ -196,10 +199,30 @@ pub(crate) fn property(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<Stri
     take(unsafe { PropVariantToStringAlloc(&value) }.ok()?)
 }
 
+/// Lets Windows look for a program that was moved, for a second at most and without showing anything. The shortcut stays as it is.
+pub(crate) fn resolve_link(path: &str) -> Option<String> {
+    const LIMIT: u32 = 1000;
+    let link = open_link(path).ok()?;
+    let how = SLR_NO_UI.0.cast_unsigned() | SLR_NOUPDATE.0.cast_unsigned() | LIMIT << 16;
+    let mut found = Buffer::new(ROOM);
+    // SAFETY: no window is needed when none may be shown, and the buffer knows its length.
+    let result = unsafe {
+        // It also "succeeds" when it found nothing.
+        link.Resolve(HWND::default(), how).ok()?;
+        link.GetPath(found.space(), std::ptr::null_mut(), 0)
+    };
+    found.after(result)
+}
+
+/// Where a shortcut leads.
+pub enum LinkTarget<'a> {
+    Path(&'a str),
+    Item(&'a ItemList),
+}
+
 /// A shortcut to be written.
-#[derive(Clone, Debug, Default)]
 pub struct LinkWriter<'a> {
-    pub target: &'a str,
+    pub target: LinkTarget<'a>,
     pub arguments: Option<&'a str>,
     pub working_directory: Option<&'a str>,
     pub description: Option<&'a str>,
@@ -215,7 +238,10 @@ impl LinkWriter<'_> {
         let text = |text: &str| HSTRING::from(text);
         // SAFETY: every text lives as long as the call that gets it.
         unsafe {
-            link.SetPath(&text(self.target))?;
+            match self.target {
+                LinkTarget::Path(path) => link.SetPath(&text(path))?,
+                LinkTarget::Item(item) => link.SetIDList(item.as_ptr())?,
+            }
             if let Some(arguments) = self.arguments {
                 link.SetArguments(&text(arguments))?;
             }

@@ -110,6 +110,14 @@ impl<'a> Subject<'a> {
     }
 }
 
+/// What a record that points into the folder of an app is about.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum About {
+    It,
+    /// An app that lies further down in the same folder. It still counts when its maker forbids something.
+    Another,
+}
+
 /// What a record of an installer or the path of the program says about the folder.
 #[derive(Default)]
 struct OwnFolder {
@@ -170,11 +178,15 @@ impl Planner<'_> {
             return refused(Refusal::UnclearLocation);
         }
 
-        let matches = self.matching(&app, facts);
-        let visible: Vec<_> = matches.iter().copied().filter(|r| !r.is_hidden).collect();
-        if matches.iter().any(|r| r.no_remove) || !matches.is_empty() && visible.is_empty() {
+        let matches = self.matching(&app, facts, facts.records.iter());
+        let is_all_hidden = !matches.is_empty() && matches.iter().all(|(r, _)| r.is_hidden);
+        if matches.iter().any(|(r, _)| r.no_remove) || is_all_hidden {
             return refused(Refusal::ForbiddenByMaker);
         }
+        let visible = matches
+            .iter()
+            .filter(|(r, about)| !r.is_hidden && *about == About::It);
+        let visible: Vec<_> = visible.map(|(r, _)| *r).collect();
         // Several records are fine only when they are the same uninstaller, registered again by an update.
         let is_one = visible.iter().all(|r| is_same_command(r, visible[0]));
         let records = if is_one { &visible[..] } else { &[] };
@@ -249,10 +261,16 @@ impl Planner<'_> {
         }
     }
 
-    /// The records that are certainly about this app: they point at its program or into its folder. A similar name proves nothing.
-    fn matching<'f>(&self, app: &Subject, facts: &'f PcFacts) -> Vec<&'f UninstallRecord> {
+    /// The records that point at the program of this app or into its folder. A similar name proves nothing.
+    fn matching<'f>(
+        &self,
+        app: &Subject,
+        facts: &PcFacts,
+        among: impl Iterator<Item = &'f UninstallRecord> + Clone,
+    ) -> Vec<(&'f UninstallRecord, About)> {
         let those = |is_about: &dyn Fn(&UninstallRecord) -> bool| {
-            facts.records.iter().filter(|r| is_about(r)).collect()
+            let those = among.clone().filter(|r| is_about(r));
+            those.map(|r| (r, About::It)).collect()
         };
         if let Some(steam) = app.steam {
             let key = format!("Steam App {steam}");
@@ -280,27 +298,30 @@ impl Planner<'_> {
         let products: HashSet<_> = shortcuts
             .filter_map(|s| s.product_code.as_deref().map(upper))
             .collect();
-        those(&|r| self.is_about(r, app, program, &products))
+        let about = |r| Some((r, self.about(r, app, program, &products, facts)?));
+        among.filter_map(about).collect()
     }
 
-    fn is_about(
+    /// `None`: it has nothing to do with the app.
+    fn about(
         &self,
         r: &UninstallRecord,
         app: &Subject,
         program: &str,
         products: &HashSet<String>,
-    ) -> bool {
+        facts: &PcFacts,
+    ) -> Option<About> {
         let uninstall = r.uninstall_string.as_deref();
         // Games and web apps are uninstalled through the program that hosts them, which is not what they are.
         if starts_ignoring_case(r.key_name(), "Steam App ") || web_app_id(uninstall).is_some() {
-            return false;
+            return None;
         }
         if products.contains(&upper(r.key_name()))
             || uninstall
                 .and_then(product_code)
                 .is_some_and(|code| products.contains(&code))
         {
-            return true;
+            return Some(About::It);
         }
         let product = app.product.as_deref();
         let location = self.plain(r.install_location.as_deref());
@@ -311,14 +332,12 @@ impl Planner<'_> {
         let is_elsewhere = other_place.is_some_and(|l| !product.is_some_and(|p| is_under(l, p)));
         let icon = self.plain(r.icon.as_deref());
         if !is_elsewhere && icon.as_ref().is_some_and(|icon| same_path(icon, program)) {
-            return true;
+            return Some(About::It);
         }
         if holder.is_some() && app.has_origin(&r.key) {
-            return true;
+            return Some(About::It);
         }
-        let Some(product) = product else {
-            return false;
-        };
+        let product = product?;
         let names = || {
             [Some(app.entry.name.as_str()), r.name.as_deref()]
                 .into_iter()
@@ -327,14 +346,41 @@ impl Planner<'_> {
         if holder.is_some_and(|l| {
             same_path(l, product) || is_under(l, product) || is_named_like(l, names())
         }) {
-            return true;
+            return Some(About::It);
         }
         // Otherwise it says where the app is, and that is somewhere else.
-        other_place.is_none()
-            && [icon, uninstall.and_then(program_of)]
-                .into_iter()
-                .flatten()
-                .any(|p| is_under(&self.plain(Some(&p)).unwrap_or(p), product))
+        if other_place.is_some() {
+            return None;
+        }
+        let uninstaller = uninstall.and_then(program_of);
+        let uninstaller = uninstaller.map(|p| self.plain(Some(&p)).unwrap_or(p));
+        let pointers = [icon, uninstaller].into_iter().flatten();
+        let pointers: Vec<_> = pointers.filter(|p| is_under(p, product)).collect();
+        if pointers.is_empty() {
+            return None;
+        }
+        let is_its = app.is_namesake(r) || !self.is_of_another(&pointers, product, app, facts);
+        Some(if is_its { About::It } else { About::Another })
+    }
+
+    /// Whether one of the files is in the folder of another app, which lies in the folder of this one. "Suite\Other\uninstall.exe"
+    /// removes Other, and not the program that lies in "Suite".
+    fn is_of_another(
+        &self,
+        files: &[String],
+        product_folder: &str,
+        app: &Subject,
+        facts: &PcFacts,
+    ) -> bool {
+        let others = facts.entries.iter();
+        let mut others = others.filter(|e| e.id != app.entry.id && !e.kind.is_helper());
+        others.any(|other| {
+            let program = self.plain(other.target_path.as_deref());
+            let theirs = program.as_deref().and_then(product);
+            theirs.is_some_and(|theirs| {
+                is_under(&theirs, product_folder) && files.iter().any(|f| is_under(f, &theirs))
+            })
+        })
     }
 
     fn own_folder(
@@ -471,22 +517,25 @@ impl Planner<'_> {
             let product = app.product.as_deref().filter(|_| !records.is_empty());
             return product.is_some_and(|product| is_under(&file, product));
         }
-        if !records.is_empty() {
-            let theirs = self.matching(&Subject::new(other, Some(&file)), facts);
-            if !theirs.is_empty() {
-                return theirs
-                    .iter()
-                    .any(|r| records.iter().any(|o| o.key == r.key));
-            }
+        let theirs = Subject::new(other, Some(&file));
+        let own = self.matching(&theirs, facts, records.iter().copied());
+        if own.iter().any(|(_, about)| *about == About::It) {
+            return true;
         }
         let is_beside = || {
             let folders = folder(&file).zip(folder(program));
             folders.is_some_and(|(theirs, ours)| same_path(theirs, ours))
         };
-        same_path(&file, program)
+        let is_together = same_path(&file, program)
             || is_beside()
                 && same_publisher(other.publisher.as_deref(), app.entry.publisher.as_deref())
-                && !is_hand_placed(other)
+                && !is_hand_placed(other);
+        // One with a record of its own is an app of its own. Asked last, because it means looking through all records.
+        is_together
+            && (records.is_empty()
+                || self
+                    .matching(&theirs, facts, facts.records.iter())
+                    .is_empty())
     }
 
     fn others(
@@ -538,10 +587,11 @@ impl Planner<'_> {
         };
         let others = facts.records.iter().filter(move |r| !is_own(r));
         others.map(|r| {
+            let uninstaller = r.uninstall_string.as_deref().and_then(program_of);
             let paths = [
                 self.plain(r.install_location.as_deref()),
                 self.plain(r.icon.as_deref()),
-                r.uninstall_string.as_deref().and_then(program_of),
+                uninstaller.map(|p| self.plain(Some(&p)).unwrap_or(p)),
             ];
             OtherApp {
                 name: r.name.clone().unwrap_or_else(|| r.key_name().to_owned()),
@@ -611,10 +661,17 @@ impl Planner<'_> {
         if let Some(file) = loose.filter(|file| self.pc.exists(file)) {
             // A script or a document may be the user's own work.
             let is_program = extension(file) == ".exe";
-            if let Some(reason) = path_guard::refuse_program_file(file, self.places, self.pc) {
+            let mut folders = taken
+                .iter()
+                .filter(|t| length(t) > 3 && !self.places.has(t));
+            let is_part = folders.any(|folder| is_under(file, folder));
+            let refusal = path_guard::refuse_program_file(file, self.places, self.pc);
+            if let Some(reason) = refusal {
                 notes.push(Note::LeftAlone(file.to_owned(), reason));
             } else if is_shared(file) {
                 notes.push(Note::StartsOthers(file.to_owned()));
+            } else if is_part {
+                notes.push(Note::LeftAlone(file.to_owned(), Reason::SharedFolder));
             } else {
                 let is_usual = || path_guard::refuse(file, self.places, self.pc).is_none();
                 items.push(Leftover {
@@ -709,7 +766,8 @@ impl Planner<'_> {
             ..Leftover::new(kind, path)
         };
         for root in &self.places.data_roots {
-            let found = named(self.pc.folders(root), &names, plan, |f| self.pc.folders(f));
+            let folders = |path: &str| self.pc.folders(path).unwrap_or_default();
+            let found = named(folders(root), &names, plan, folders);
             let is_allowed = |path: &String| {
                 let vendors = &plan.vendors;
                 !is_home(path)
@@ -762,14 +820,16 @@ impl Planner<'_> {
     }
 
     /// Whether a folder has a name in it, up to three levels down, under which programs keep the user's work. Too many folders to
-    /// look through count as a yes.
+    /// look through count as a yes, and so do those that cannot be listed.
     fn may_hold_work(&self, folder: &str) -> bool {
         let mut level = vec![folder.to_owned()];
         let mut seen = 0;
         for _ in 0..3 {
             let mut next = Vec::new();
             for folder in &level {
-                let inside = self.pc.folders(folder);
+                let Some(inside) = self.pc.folders(folder) else {
+                    return true;
+                };
                 seen += inside.len();
                 let is_work = |f: &String| USER_DATA_FOLDERS.contains(&fold(file_name(f)).as_str());
                 if seen > MOST_FOLDERS || inside.iter().any(is_work) {

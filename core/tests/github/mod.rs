@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::{self, Cursor, Read};
 use std::sync::Mutex;
+use std::time::Duration;
 use url::Url;
 
 pub const FEED: Feed = Feed {
@@ -50,7 +51,12 @@ impl FakeGitHub {
 }
 
 impl Web for FakeGitHub {
-    fn get(&self, address: &Url, headers: &[(&str, &str)]) -> Result<Answer, WebError> {
+    fn get(
+        &self,
+        address: &Url,
+        headers: &[(&str, &str)],
+        _: Duration,
+    ) -> Result<Answer, WebError> {
         let headers = headers.iter().map(|(n, v)| format!("{n}: {v}")).collect();
         let request = (address.to_string(), headers);
         self.requests.lock().unwrap().push(request);

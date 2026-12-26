@@ -4,15 +4,17 @@
 |---|---|---|
 | `Nexus.Core/Search` | `core/src/search` | Done, 2026-12-26 |
 | `Nexus.Core/Model` | `core/src/model` | Done, 2026-12-27 |
-| `Nexus.Core/Discovery` | `core/src/discovery` | Rules, manifests, merger, differences: done, 2026-12-26. The path probe, source runner and catalog service come with the Windows part |
+| `Nexus.Core/Discovery` | `core/src/discovery` | Rules, manifests, merger, differences: done, 2026-12-26. The source runner and catalog service: done, 2026-12-27. The sources themselves come with the Windows part |
 | `Nexus.Core/Categorization` | `core/src/categories` | Done, 2026-12-26 |
 | `Nexus.Core/Storage` | `core/src/storage` | Files, settings, export, import and backups: done, 2026-12-27 |
 | `Nexus.Core/Library` | `core/src/library` | Done, 2026-12-27 |
 | `Nexus.Core/Localization` | `core/src/language` | Done, 2026-12-27 |
 | `Nexus.Core/Diary` | `core/src/diary` | Done, 2026-12-27. Reading what starts with Windows comes with the Windows part |
 | `Nexus.Core/Packs` | `core/src/packs` | Done, 2026-12-27 |
-| `Nexus.Core/Store` | `core/src/store.rs` | The shelf: done, 2026-12-27. Installing with WinGet: not started |
-| Updates, Uninstalling, Fire | | Not started. Only the version number of Updates is there, because the settings hold one |
+| `Nexus.Core/Store` | `core/src/store` | The shelf, the queue, the ranking and the errors: done, 2026-12-27. WinGet itself comes with the Windows part |
+| `Nexus.Core/Updates` | `core/src/updates` | Done, 2026-12-27. Going online and starting the setup come with the Windows part |
+| `Nexus.Core/Uninstalling` | `core/src/uninstalling` | The rules: done, 2026-12-27. Reading the PC and removing come with the Windows part |
+| `Nexus.Core/Fire` | | Not started |
 | `Nexus.Windows`, `Nexus.App`, the installer | | Not started |
 
 What each part has to do is written down in [behaviour](behaviour): the core ([discovery, search, library](behaviour/core-discovery-search.md),
@@ -107,6 +109,34 @@ Different on purpose:
 - A line of an unknown kind, written as a number, is left out. The C# version keeps the number and has no text for it.
 - A startup entry that Windows names twice counts once. "Today" and "a week" go by the date, also on the day the clocks change.
 
+## Store, updates and uninstalling
+
+- The C# tests of the three pass under the same names. `core/tests/uninstall_same_as_csharp.rs` compares 21 kinds of answers; for uninstalling
+  `compare/csharp` makes whole PCs with apps, records, shortcuts, links, 8.3 names and folders of other makers, before and after an uninstaller ran.
+- Before the repairs below: about 34,000 such PCs and 660,000 other answers, **no difference**. 8 of 9 mistakes planted on purpose were caught.
+- Three reviews then found 17 mistakes that both versions share or that a comparison cannot see, all fixed here, each with a test. So the two
+  now differ on purpose. The test knows these differences by name and fails for any other: 56,000 new PCs (seeds 911 to 938) gave none.
+  **The C# version still has these mistakes.**
+
+Different on purpose, because the C# version could remove too much:
+
+- The uninstaller of an app that lies in a folder further down ("Suite\Other\uninstall.exe") is not taken for that of a program in "Suite".
+  If its maker forbids removal, that still counts for both.
+- Uninstallers of other apps protect their folder also when Windows knows them as "C:\PROGRA~1\…".
+- A program without a folder of its own is not offered when it lies in the folder of another installation, such as "C:\msys64".
+- A folder is never offered as a program file.
+- A record can only start a program that is there, or an address of a known launcher such as `steam:`. The C# version opens any address.
+- A folder that cannot be listed counts as one that may hold work, so it is not ticked. Commands of more than 32,767 characters count as none.
+
+Different on purpose in the store and the updates:
+
+- Cancelling twice, or from inside a listener, is harmless, and a cancelled app can be added again at once.
+- Only a release that GitHub confirmed in this session is started, by the real path of the checked file, which stays locked. A release that was
+  taken back is no longer used. Cancelling also works while another download runs and while the file is checked.
+- The search of the store compares names by character and not in the way of the Windows language; 26 named HTML entities are known, not 253; and
+  an answer "gone" (410) counts as an outdated release.
+- Two uninstall records are the same if all their values are. One unreadable registry key no longer loses a whole source.
+
 ## Comparing again
 
 After a change to the C# version (needs the .NET 10 SDK and a finished build of it):
@@ -118,5 +148,6 @@ Record.exe rules <file> <seed> <rounds>
 Record.exe merge <file> <seed> <PCs> [scan-cache.json]
 Record.exe data <file> <seed> <rounds> [data folder of NaRa]
 Record.exe diary <file> <seed> <PCs>
-NARA_RECORDED=<search file> NARA_RECORDED_RULES=<rules file> NARA_RECORDED_PCS=<merge file> NARA_RECORDED_DATA=<data or diary file> cargo test --release -p nara-core
+Record.exe uninstall <file> <seed> <PCs>
+NARA_RECORDED=<search file> NARA_RECORDED_RULES=<rules file> NARA_RECORDED_PCS=<merge file> NARA_RECORDED_DATA=<data or diary file> NARA_RECORDED_UNINSTALL=<uninstall file> cargo test --release -p nara-core
 ```

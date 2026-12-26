@@ -51,6 +51,10 @@ impl Pattern {
         Some(self.regex()?.find(text).ok()??.as_str())
     }
 
+    pub fn first_place(&self, text: &str) -> Option<Range<usize>> {
+        Some(self.regex()?.find(text).ok()??.range())
+    }
+
     pub fn find_all<'t>(&self, text: &'t str) -> Vec<&'t str> {
         self.regex().map_or(Vec::new(), |r| {
             r.find_iter(text)

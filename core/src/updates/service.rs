@@ -1,4 +1,4 @@
-use super::web::{self, Response, Stop};
+use super::web::{self, LOOK, Response, Stop};
 use super::{Feed, Source, Update, UpdateError, Version, Web, feed};
 use crate::chars;
 use crate::log;
@@ -7,9 +7,10 @@ use crate::sync::{Cancellation, lock};
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Read, Seek, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
+use std::thread;
 use std::time::{Duration, Instant};
 use url::Url;
 
@@ -64,8 +65,7 @@ impl UpdateService {
     ) -> Result<Response, UpdateError> {
         let mut headers = vec![("User-Agent", format!("NaRa/{}", self.current))];
         headers.extend(accept.map(|accept| ("Accept", accept.to_owned())));
-        let deadline = Instant::now() + self.patience;
-        web::get(&self.web, address, &headers, deadline, cancellation)
+        web::get(&self.web, address, &headers, self.patience, cancellation)
     }
 
     /// So that the hint is there again after a restart, without asking GitHub more often. Nothing breaks without it.
@@ -89,15 +89,15 @@ impl UpdateService {
         // SHA-256 included.
         let is_confirmed = |found: Option<&Update>| found.is_some_and(|f| is_same(f, update));
         // On a line of its own, because `check` takes the lock again.
-        let is_known = is_confirmed(lock(&self.confirmed).as_ref());
+        let is_known = self.is_confirmed(update);
         if !is_known && !is_confirmed(self.check(cancellation)?.as_ref()) {
             return Err(UpdateError::Replaced);
         }
-        let _files = lock(&self.files);
+        let _files = self.wait_for_files(cancellation)?;
         let part = Part(self.folder.join(format!("{}.part", update.file_name)));
         let cannot_save = |error| file_problem(&error, update.size);
         fs::create_dir_all(&self.folder).map_err(cannot_save)?;
-        if self.is_complete(update) {
+        if self.is_complete(update, cancellation)? {
             return Ok(());
         }
         // Setups of other versions and what a crash left behind. A part is not continued: the whole takes a minute, and this is
@@ -108,6 +108,29 @@ impl UpdateService {
         fs::rename(&part.0, self.setup_path(update)).map_err(cannot_save)?;
         log::info(format_args!("Downloaded {}", update.file_name));
         Ok(())
+    }
+
+    /// GitHub said so since NaRa started, and has not taken it back.
+    fn is_confirmed(&self, update: &Update) -> bool {
+        let confirmed = lock(&self.confirmed);
+        confirmed.as_ref().is_some_and(|c| is_same(c, update))
+    }
+
+    /// Another download can take minutes, and the user need not wait for it to stop this one.
+    fn wait_for_files(
+        &self,
+        cancellation: &Cancellation,
+    ) -> Result<MutexGuard<'_, ()>, UpdateError> {
+        loop {
+            if cancellation.is_cancelled() {
+                return Err(UpdateError::Cancelled);
+            }
+            match self.files.try_lock() {
+                Ok(files) => return Ok(files),
+                Err(TryLockError::Poisoned(files)) => return Ok(files.into_inner()),
+                Err(TryLockError::WouldBlock) => thread::sleep(LOOK),
+            }
+        }
     }
 
     /// Follows GitHub to its storage, one checked step at a time.
@@ -191,22 +214,43 @@ impl UpdateService {
         Ok(())
     }
 
-    fn is_complete(&self, update: &Update) -> bool {
+    fn is_complete(
+        &self,
+        update: &Update,
+        cancellation: &Cancellation,
+    ) -> Result<bool, UpdateError> {
         let file = open_shared(&self.setup_path(update));
-        file.and_then(|mut file| matches(&mut file, update))
-            .unwrap_or(false)
+        let is_it = file.and_then(|mut file| matches(&mut file, update, cancellation));
+        if cancellation.is_cancelled() {
+            return Err(UpdateError::Cancelled);
+        }
+        Ok(is_it.unwrap_or(false))
     }
 
-    /// Checks the downloaded setup once more. Until the result is closed the file can be started, but nobody can change, rename or
-    /// delete it.
-    pub fn open_setup(&self, update: &Update) -> Result<File, UpdateError> {
+    /// Checks once more what `download` has fetched. Anything that GitHub did not confirm in this session is refused, even if it
+    /// lies there complete.
+    pub fn open_setup(
+        &self,
+        update: &Update,
+        cancellation: &Cancellation,
+    ) -> Result<Setup, UpdateError> {
+        if !self.is_confirmed(update) {
+            return Err(UpdateError::Replaced);
+        }
         let cannot_open = |error| {
             log::warn(format_args!("Opening the update: {error}"));
             UpdateError::CannotOpen
         };
-        let mut file = open_shared(&self.setup_path(update)).map_err(cannot_open)?;
-        if matches(&mut file, update).map_err(cannot_open)? {
-            Ok(file)
+        // The folder could be a link, which leads somewhere else a moment later. So everything goes by the real path.
+        let real = || fs::canonicalize(self.setup_path(update));
+        let path = real().map_err(cannot_open)?;
+        let mut file = open_shared(&path).map_err(cannot_open)?;
+        let is_it = matches(&mut file, update, cancellation);
+        if cancellation.is_cancelled() {
+            return Err(UpdateError::Cancelled);
+        }
+        if is_it.map_err(cannot_open)? && real().map_err(cannot_open)? == path {
+            Ok(Setup { path, file })
         } else {
             Err(UpdateError::ChangedHere)
         }
@@ -218,7 +262,7 @@ impl UpdateService {
         files.is_ok_and(|files| {
             files
                 .flatten()
-                .any(|file| self.is_newer_setup(&file.file_name()))
+                .any(|file| is_file(&file) && self.is_newer_setup(&file.file_name()))
         })
     }
 
@@ -255,7 +299,7 @@ impl UpdateService {
                         .iter()
                         .any(|end| chars::ends_ignoring_case(name, end))
             });
-            if is_ours && is_unwanted(&name) {
+            if is_ours && is_file(&file) && is_unwanted(&name) {
                 try_delete(&file.path());
             }
         }
@@ -302,6 +346,7 @@ impl Source for UpdateService {
             200 => {}
             // No release, or a repository that is not public.
             404 => {
+                *lock(&self.confirmed) = None;
                 self.forget_known();
                 return Ok(None);
             }
@@ -327,6 +372,26 @@ impl Source for UpdateService {
         }
         Ok(update)
     }
+}
+
+/// A setup that was checked and stays as it is: until this is dropped the file can be started, but nobody can change, rename or
+/// delete it or a folder above it.
+#[derive(Debug)]
+pub struct Setup {
+    path: PathBuf,
+    #[expect(dead_code, reason = "held open, never read again")]
+    file: File,
+}
+
+impl Setup {
+    /// The only path to start it by. Any other one could lead to another file by now.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn is_file(entry: &fs::DirEntry) -> bool {
+    entry.file_type().is_ok_and(|kind| !kind.is_dir())
 }
 
 /// The unfinished download, which nobody needs in the end.
@@ -381,13 +446,14 @@ fn file_problem(error: &io::Error, size: u64) -> UpdateError {
     }
 }
 
-fn matches(file: &mut File, update: &Update) -> io::Result<bool> {
+/// Stops when it is cancelled, and then the answer means nothing.
+fn matches(file: &mut File, update: &Update, cancellation: &Cancellation) -> io::Result<bool> {
     if file.metadata()?.len() != update.size {
         return Ok(false);
     }
     let mut hash = Sha256::new();
     let mut buffer = vec![0; 1 << 16];
-    loop {
+    while !cancellation.is_cancelled() {
         match file.read(&mut buffer) {
             Ok(0) => break,
             Ok(count) => hash.update(&buffer[..count]),
@@ -395,7 +461,6 @@ fn matches(file: &mut File, update: &Update) -> io::Result<bool> {
             Err(error) => return Err(error),
         }
     }
-    file.rewind()?;
     Ok(hex(&hash.finalize()) == update.sha256)
 }
 

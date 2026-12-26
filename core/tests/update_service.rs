@@ -90,6 +90,10 @@ fn service(data: &TestData, github: &Arc<FakeGitHub>, version: Version) -> Updat
     service.with_patience(Duration::from_secs(20))
 }
 
+fn open(service: &UpdateService, update: &Update) -> Result<Setup, UpdateError> {
+    service.open_setup(update, &Cancellation::default())
+}
+
 fn download(service: &UpdateService, update: &Update) -> Result<(), UpdateError> {
     service.download(update, &|_| {}, &Cancellation::default())
 }
@@ -264,6 +268,19 @@ fn a_release_and_setup_that_were_planted_are_not_used() {
     let error = download(&world.service, &known).unwrap_err();
     assert_eq!(error, UpdateError::Replaced);
     assert!(error.is_outdated());
+    let opened = open(&world.service, &known);
+    assert_eq!(opened.unwrap_err(), UpdateError::Replaced);
+}
+
+#[test]
+fn a_release_that_was_taken_back_is_not_used_any_more() {
+    let world = World::new();
+    world.download().unwrap();
+    world.github.on(API, || status(404));
+    assert_eq!(world.check(), Ok(None));
+    assert_eq!(world.download(), Err(UpdateError::Replaced));
+    let opened = open(&world.service, &world.update);
+    assert_eq!(opened.unwrap_err(), UpdateError::Replaced);
 }
 
 #[test]
@@ -442,7 +459,8 @@ fn the_checked_file_cannot_be_exchanged_while_it_is_open() {
     let world = World::new();
     world.download().unwrap();
     let file = world.setup_file();
-    let open = world.service.open_setup(&world.update).unwrap();
+    let open = open(&world.service, &world.update).unwrap();
+    assert_eq!(open.path(), fs::canonicalize(&file).unwrap());
     assert!(fs::write(&file, "evil").is_err());
     assert!(fs::remove_file(&file).is_err());
     assert!(fs::rename(&file, file.with_extension("old")).is_err());
@@ -456,7 +474,8 @@ fn the_checked_file_cannot_be_exchanged_while_it_is_open() {
 #[test]
 fn a_file_that_was_changed_or_taken_is_not_opened() {
     let world = World::new();
-    let open = || world.service.open_setup(&world.update).map(drop);
+    world.check().unwrap();
+    let open = || open(&world.service, &world.update).map(drop);
     assert_eq!(open(), Err(UpdateError::CannotOpen));
     let mut changed = setup();
     changed[5] ^= 1;
@@ -464,6 +483,76 @@ fn a_file_that_was_changed_or_taken_is_not_opened() {
     assert_eq!(open(), Err(UpdateError::ChangedHere));
     // Not held open afterwards.
     fs::remove_file(world.setup_file()).unwrap();
+}
+
+/// Whoever can write to the folder could lead it somewhere else between the check and the start.
+#[cfg(windows)]
+#[test]
+fn the_checked_file_is_started_wherever_the_folder_leads() {
+    let world = World::new();
+    let (real, link) = (world.data.folder.join("real"), world.folder());
+    let lead_to = |folder: &PathBuf| {
+        let _ = fs::remove_dir(&link);
+        fs::create_dir_all(folder).unwrap();
+        let mklink = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&link, folder])
+            .output();
+        assert!(mklink.unwrap().status.success());
+    };
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    lead_to(&real);
+    world.download().unwrap();
+    let setup_file = open(&world.service, &world.update).unwrap();
+    let evil = world.data.folder.join("evil");
+    lead_to(&evil);
+    fs::write(evil.join(NAME), "evil").unwrap();
+    assert_eq!(fs::read(world.setup_file()).unwrap(), b"evil");
+    assert_eq!(fs::read(setup_file.path()).unwrap(), setup());
+    drop(setup_file);
+    fs::remove_dir(&link).unwrap();
+}
+
+#[test]
+fn a_cancelled_download_never_says_that_it_is_done() {
+    let world = World::new();
+    world.download().unwrap();
+    let cancelled = Cancellation::default();
+    assert!(cancelled.cancel());
+    assert!(!cancelled.cancel());
+    let result = world.service.download(&world.update, &|_| {}, &cancelled);
+    assert_eq!(result, Err(UpdateError::Cancelled));
+    let opened = world.service.open_setup(&world.update, &cancelled);
+    assert_eq!(opened.unwrap_err(), UpdateError::Cancelled);
+}
+
+#[test]
+fn a_second_download_can_be_cancelled_while_the_first_one_runs() {
+    let world = World::new();
+    world.github.on(STORAGE, || silent(&setup()[..10]));
+    let first = Cancellation::default();
+    thread::scope(|scope| {
+        scope.spawn(|| world.service.download(&world.update, &|_| {}, &first));
+        thread::sleep(Duration::from_millis(500));
+        let second = Cancellation::default();
+        second.cancel();
+        let start = Instant::now();
+        let result = world.service.download(&world.update, &|_| {}, &second);
+        assert_eq!(result, Err(UpdateError::Cancelled));
+        assert!(start.elapsed() < Duration::from_secs(2));
+        first.cancel();
+    });
+}
+
+#[test]
+fn a_folder_with_the_name_of_a_setup_is_none() {
+    let world = World::new();
+    for name in ["NaRa-Setup-9.0.0.exe", "NaRa-Setup-1.0.0.exe"] {
+        fs::create_dir_all(world.folder().join(name)).unwrap();
+    }
+    assert!(!world.service.has_newer_setup());
+    world.service.remove_old_files();
+    assert_eq!(world.files().len(), 2);
 }
 
 #[test]

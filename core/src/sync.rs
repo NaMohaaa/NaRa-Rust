@@ -105,8 +105,9 @@ impl<T> Listeners<T> {
 pub struct Cancellation(AtomicBool);
 
 impl Cancellation {
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::Release);
+    /// Whether this was the first time.
+    pub fn cancel(&self) -> bool {
+        !self.0.swap(true, Ordering::AcqRel)
     }
 
     pub fn is_cancelled(&self) -> bool {

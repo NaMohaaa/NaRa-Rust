@@ -34,7 +34,7 @@ pub struct ProgramFile {
     pub folders: Vec<String>,
 }
 
-pub(super) fn is_installer(file_name: &str) -> bool {
+pub fn is_installer(file_name: &str) -> bool {
     INSTALLER_FILE.is_match(file_name)
 }
 

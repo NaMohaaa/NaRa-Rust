@@ -369,3 +369,40 @@ fn a_finished_job_is_believed_for_a_few_minutes_only() {
     assert!(job.has_just_installed(Instant::now()));
     assert!(!job.has_just_installed(Instant::now() + Duration::from_mins(11)));
 }
+
+#[test]
+fn a_listener_may_cancel_what_it_hears_of() {
+    let world = World::new();
+    let queue = Arc::new(StoreQueue::new(Arc::clone(&world.store) as _));
+    let weak = Arc::downgrade(&queue);
+    queue.on_change(move |job| {
+        if matches!(
+            job.state(),
+            JobState::Running(StoreProgress::Downloading(_))
+        ) {
+            weak.upgrade().unwrap().cancel(job);
+        }
+    });
+    let job = queue.add("a", "a", Vec::new());
+    let install = world.next();
+    install.progress(StoreProgress::Downloading(Some(0.5)));
+    let start = Instant::now();
+    while job.is_active() && start.elapsed() < PATIENCE {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_ended(&job, StoreResult::Cancelled);
+}
+
+#[test]
+fn an_app_can_be_added_again_right_after_it_was_cancelled() {
+    let world = World::new();
+    let first = world.add("a");
+    let install = world.next();
+    world.queue.cancel(&first);
+    let second = world.add("a");
+    assert!(!Arc::ptr_eq(&first, &second));
+    drop(install);
+    world.next().end();
+    world.assert_finished(&[&first, &second]);
+    assert_ended(&second, INSTALLED);
+}

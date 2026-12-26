@@ -106,7 +106,8 @@ pub trait AppStore: Send + Sync {
     fn details(&self, id: &str) -> Result<Option<StoreDetails>, StoreError>;
 
     /// Only after the user said yes to exactly this app. `accepted` are the terms that the user has seen: they may have changed
-    /// since, and then the installation stops.
+    /// since, and then the installation stops. Whether it is cancelled counts until `progress` has heard of a step that cannot be
+    /// cancelled, and not afterwards.
     fn install(
         &self,
         id: &str,

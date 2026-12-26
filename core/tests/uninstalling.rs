@@ -1011,3 +1011,151 @@ fn a_program_on_a_missing_drive_is_not_gone() {
     assert!(!has_ticked(&left));
     assert!(notes(&left).contains("X:"));
 }
+
+// ---- Apps that lie in the folder of another one --------------------------------------------------
+
+const SUITE: &str = r"C:\Program Files\Moonlight Suite";
+const AURORA: &str = r"C:\Program Files\Moonlight Suite\Aurora.exe";
+const BOREALIS: &str = r"C:\Program Files\Moonlight Suite\Borealis\Borealis.exe";
+const UNWISE: &str = r"C:\Program Files\Moonlight Suite\Borealis\unwise.exe";
+
+/// Aurora lies directly in the folder of the suite, Borealis in one below it.
+fn suite() -> (World, AppEntry, AppEntry) {
+    let mut world = World::empty();
+    for path in [AURORA, BOREALIS, UNWISE] {
+        world.pc.add(path);
+    }
+    let aurora = made_by("Aurora Team", app("Aurora", AURORA));
+    let borealis = made_by("Borealis Ltd", app("Borealis", BOREALIS));
+    (world, aurora, borealis)
+}
+
+#[test]
+fn the_uninstaller_of_an_app_further_down_is_not_this_apps() {
+    let (world, aurora, borealis) = suite();
+    let theirs = UninstallRecord {
+        icon: some(BOREALIS),
+        uninstall_string: quoted(UNWISE),
+        install_location: None,
+        ..other_record("Borealis", "")
+    };
+    let facts = PcFacts {
+        entries: vec![borealis.clone()],
+        ..recorded(&[theirs])
+    };
+    let (plan, left) = world.run(&aurora, &facts);
+    assert_eq!(plan.command, None);
+    assert!(plan.records.is_empty() && plan.together.is_empty());
+    assert!(!has_folder(&left) && !has_ticked(&left), "{left:?}");
+    // Unless somebody has forbidden it, for whatever part.
+    let mut forbidden = facts.clone();
+    forbidden.records[0].no_remove = true;
+    let refusal = world.plan(&aurora, &forbidden).refusal;
+    assert_eq!(refusal, Some(Refusal::ForbiddenByMaker));
+    // It still is that of the app it belongs to.
+    let facts = PcFacts {
+        entries: vec![aurora],
+        ..facts
+    };
+    assert_eq!(
+        world.plan(&borealis, &facts).command.unwrap().target,
+        UNWISE
+    );
+}
+
+#[test]
+fn a_folder_is_shared_however_the_other_uninstaller_is_written() {
+    let (mut world, _, _) = suite();
+    let moonlight = app("Moonlight", AURORA);
+    let short = r"C:\PROGRA~1\MOONLI~1";
+    world.pc.long = vec![(short.into(), SUITE.into())];
+    let own = UninstallRecord {
+        icon: some(AURORA),
+        ..other_record("Moonlight", SUITE)
+    };
+    assert!(has_folder(
+        &world
+            .run(&moonlight, &recorded(std::slice::from_ref(&own)))
+            .1
+    ));
+    for command in [UNWISE.to_owned(), format!(r"{short}\Borealis\unwise.exe")] {
+        let theirs = UninstallRecord {
+            uninstall_string: some(command),
+            install_location: None,
+            ..other_record("Borealis", "")
+        };
+        let (_, left) = world.run(&moonlight, &recorded(&[own.clone(), theirs]));
+        assert!(!has_folder(&left) && !has_ticked(&left), "{left:?}");
+        assert!(
+            notes(&left).contains("other programs use that folder too"),
+            "{left:?}"
+        );
+    }
+}
+
+#[test]
+fn a_program_that_is_part_of_an_installation_is_no_loose_file() {
+    let program = r"C:\msys64\ucrt64\bin\gimp.exe";
+    let mut world = World::empty();
+    world.pc.add(program);
+    let gimp = from(Source::Desktop, app("GIMP", program));
+    let whole = |location| recorded(&[other_record("MSYS2", location)]);
+    let (plan, left) = world.run(&gimp, &whole(r"C:\msys64"));
+    assert!(plan.is_loose && left.items.is_empty(), "{left:?}");
+    assert!(notes(&left).contains("other programs use that folder too"));
+    // A record that claims a whole drive says nothing.
+    let (_, left) = world.run(&gimp, &whole(r"C:\"));
+    assert!(find(&left, LeftoverKind::ProgramFile).unwrap().is_ticked);
+}
+
+#[test]
+fn a_folder_is_never_offered_as_a_program() {
+    let mut world = World::empty();
+    let work = r"C:\Users\me\Documents\Thesis v1.2";
+    world.pc.add(format!(r"{work}\chapter1.docx"));
+    let (plan, left) = world.run(&from(Source::Desktop, app("Thesis", work)), &recorded(&[]));
+    assert!(plan.is_loose && left.items.is_empty(), "{left:?}");
+    let item = Leftover::new(LeftoverKind::ProgramFile, work);
+    assert_eq!(
+        world.planner().refuse_now(&item, &plan),
+        Some(Reason::Unclear)
+    );
+}
+
+#[test]
+fn a_folder_that_cannot_be_listed_may_hold_work() {
+    let mut world = World::new();
+    let ticked = |world: &World| {
+        let (_, left) = world.run(&super_app(), &recorded(&[record()]));
+        folder(&left).unwrap().is_ticked
+    };
+    assert!(ticked(&world));
+    world.pc.closed = vec![SUPER.into()];
+    assert!(!ticked(&world));
+}
+
+/// One long text in the registry, or many apps, must not make every uninstall wait.
+#[test]
+fn crowded_pcs_are_answered_quickly() {
+    let mut world = World::new();
+    let number = |i: usize| format!(r"C:\Program Files\App {i}");
+    let entries = (0..500).map(|i| app(&format!("App {i}"), &format!(r"{}\app.exe", number(i))));
+    let records = (0..800).map(|i| UninstallRecord {
+        uninstall_string: quoted(&format!(r"{}\unins000.exe", number(i))),
+        ..other_record(&format!("App {i}"), &number(i))
+    });
+    let endless = UninstallRecord {
+        uninstall_string: some("a.exe ".repeat(200_000)),
+        ..other_record("Endless", "")
+    };
+    let facts = PcFacts {
+        entries: entries.collect(),
+        ..recorded(&records.chain([record(), endless]).collect::<Vec<_>>())
+    };
+    world.pc.add(UNINSTALLER);
+    let start = std::time::Instant::now();
+    let plan = world.plan(&super_app(), &facts);
+    assert_eq!(plan.records.len(), 1);
+    // Far more than it needs, even here, where nothing is optimised.
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+}

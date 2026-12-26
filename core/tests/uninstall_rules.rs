@@ -204,8 +204,10 @@ fn data_folders_need_the_apps_own_name_right_below_a_data_root() {
 
 #[test]
 fn a_program_file_may_be_personal_but_not_part_of_windows() {
-    let (places, pc) = (places(), FakePc::new());
+    let (places, mut pc) = (places(), FakePc::new());
     let desk = r"C:\Users\me\Desktop\tool.exe";
+    assert!(refuse_program_file(desk, &places, &pc).is_some());
+    pc.add(desk);
     assert_eq!(refuse_program_file(desk, &places, &pc), None);
     assert_eq!(refuse(desk, &places, &pc), Some(Reason::Yours));
     for path in [
@@ -386,6 +388,11 @@ fn what_cannot_be_started_safely_is_no_uninstaller() {
         "MsiExec.exe",
         "C:\\App\\u.exe\n/x",
         "steam://uninstall/1 & calc",
+        // Only launchers are known to uninstall something.
+        "file:///C:/Downloads/tool.exe",
+        "https://example.com/uninstall",
+        "unknown://uninstall/1",
+        &format!("\"C:\\App\\u.exe\" {}", "x".repeat(40_000)),
     ] {
         assert_eq!(parse(text), None, "{text}");
     }

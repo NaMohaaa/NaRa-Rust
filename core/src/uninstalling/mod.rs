@@ -79,19 +79,24 @@ pub struct PcFacts {
     pub shortcuts: Vec<ShortcutFact>,
 }
 
-/// The few questions the rules ask the disk and the registry. Read only.
+/// The few questions the rules ask the disk and the registry. Read only. Where Windows gives no answer, for example because access
+/// is denied, the answer has to be the one that makes NaRa offer less; what that is stands with each question.
 pub trait PcView {
+    /// In doubt yes: what is not there any more takes its shortcuts and records along.
     fn exists(&self, path: &str) -> bool;
+    /// In doubt no.
+    fn is_file(&self, path: &str) -> bool;
+    /// In doubt no.
     fn is_on_fixed_drive(&self, path: &str) -> bool;
     /// The path with 8.3 names such as "PROGRA~1" written out; the same text when there is nothing to write out.
     fn long_path(&self, path: &str) -> String;
     /// Where Windows really ends up after following junctions, links and substituted drives. `None` when that cannot be told.
     fn real_path(&self, path: &str) -> Option<String>;
-    /// Whether the path or a folder above it is a link of any kind or exists only in the cloud.
+    /// Whether the path or a folder above it is a link of any kind or exists only in the cloud. In doubt yes.
     fn has_link(&self, path: &str) -> bool;
-    /// Full paths of the folders directly inside.
-    fn folders(&self, path: &str) -> Vec<String>;
-    /// Full paths of the keys directly inside.
+    /// Full paths of the folders directly inside. `None` when they cannot be listed.
+    fn folders(&self, path: &str) -> Option<Vec<String>>;
+    /// Full paths of the keys directly inside, as far as they can be listed.
     fn sub_keys(&self, key: &str) -> Vec<String>;
 }
 

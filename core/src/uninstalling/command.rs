@@ -37,11 +37,12 @@ impl Command {
     /// there.
     pub fn parse(text: &str, system_folder: &str, file_exists: FileExists) -> Option<Self> {
         let text = text.trim();
-        if text.is_empty() || text.contains(char::is_control) {
+        if text.is_empty() || text.contains(char::is_control) || is_too_long(text) {
             return None;
         }
         if ADDRESS.is_match(text) {
-            return (!text.contains([' ', '"'])).then(|| Self::address(text));
+            let is_safe = LAUNCHER.is_match(text) && !text.contains([' ', '"']);
+            return is_safe.then(|| Self::address(text));
         }
         let (program, arguments) = split(text, system_folder, file_exists)?;
         if same_ignoring_case(file_name_without_extension(&program), "msiexec") {
@@ -103,14 +104,21 @@ pub fn product_code(text: &str) -> Option<String> {
 /// The program a command starts, whether or not it exists. `None` for bare names and addresses.
 pub fn program_of(text: &str) -> Option<String> {
     let text = text.trim();
-    if text.is_empty() || ADDRESS.is_match(text) {
+    if text.is_empty() || is_too_long(text) || ADDRESS.is_match(text) {
         return None;
     }
     let program = match quoted(text) {
         Some((program, _)) => program?,
-        None => boundaries(text).next().unwrap_or(text),
+        None => PROGRAM_END
+            .first_place(text)
+            .map_or(text, |place| &text[..place.end]),
     };
     canonical(program)
+}
+
+/// Windows starts nothing longer, and any program can write a record that is.
+fn is_too_long(text: &str) -> bool {
+    chars::length(text) > 32_767
 }
 
 /// What stands between the quotes at the beginning, and what comes after them. The inner `None`: there is no second quote, or
@@ -175,9 +183,22 @@ pub(super) fn is_same(a: Option<&str>, b: Option<&str>) -> bool {
 }
 
 static ADDRESS: Pattern = Pattern::new(&[r"^[a-z][a-z0-9+.\-]+://\S"]);
+/// Programs that install games and other apps, and take them away again. Windows opens `file:`, `search-ms:` and others as well, but
+/// they lead to a program that was not checked, or to somebody's server.
+static LAUNCHER: Pattern = Pattern::new(&[
+    r"^(?:steam|com\.epicgames\.launcher|uplay|ubisoft|origin2?|link2ea|battlenet|blizzard|goggalaxy|amazon-games|itch|itchio|",
+    r"heroic|legendary|playnite|rockstar|riotclient|roblox|roblox-player|minecraft|xbox|ms-xbl-[a-z0-9]+|oculus|itunes|bethesdanet|",
+    r"wargaming|gaijin|nxl|gamejolt|humble)://",
+]);
 static PROGRAM_END: Pattern = Pattern::new(&[r"\.(?:exe|com|bat|cmd)(?=\s|$)"]);
 static PRODUCT_CODE: Pattern = Pattern::new(&[r"\{[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\}"]);
 static INSTALL_SWITCH: Pattern = Pattern::new(&[r"[/-]i(?=\s*\{)"]);
 
 #[cfg(test)]
-pub const PATTERNS: &[&Pattern] = &[&ADDRESS, &PROGRAM_END, &PRODUCT_CODE, &INSTALL_SWITCH];
+pub const PATTERNS: &[&Pattern] = &[
+    &ADDRESS,
+    &LAUNCHER,
+    &PROGRAM_END,
+    &PRODUCT_CODE,
+    &INSTALL_SWITCH,
+];

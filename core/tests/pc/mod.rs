@@ -23,6 +23,8 @@ pub struct FakePc {
     pub real: Vec<(String, String)>,
     pub long: Vec<(String, String)>,
     pub links: Vec<String>,
+    /// Folders that cannot be listed.
+    pub closed: Vec<String>,
     pub fixed_drives: String,
 }
 
@@ -34,6 +36,7 @@ impl FakePc {
             real: Vec::new(),
             long: Vec::new(),
             links: Vec::new(),
+            closed: Vec::new(),
             fixed_drives: "CD".into(),
         }
     }
@@ -69,6 +72,11 @@ impl PcView for FakePc {
             .any(|p| same_path(p, path) || is_under(p, path))
     }
 
+    fn is_file(&self, path: &str) -> bool {
+        let is_folder = self.paths.iter().any(|p| is_under(p, path));
+        !is_folder && self.paths.iter().any(|p| same_path(p, path))
+    }
+
     fn is_on_fixed_drive(&self, path: &str) -> bool {
         let drive = path.chars().next().unwrap().to_ascii_uppercase();
         self.fixed_drives.contains(drive)
@@ -96,8 +104,9 @@ impl PcView for FakePc {
             .any(|l| same_path(l, path) || is_under(path, l))
     }
 
-    fn folders(&self, path: &str) -> Vec<String> {
-        children(&self.paths, path, true)
+    fn folders(&self, path: &str) -> Option<Vec<String>> {
+        let is_closed = self.closed.iter().any(|c| same_path(c, path));
+        (!is_closed).then(|| children(&self.paths, path, true))
     }
 
     fn sub_keys(&self, key: &str) -> Vec<String> {

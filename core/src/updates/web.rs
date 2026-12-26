@@ -10,7 +10,14 @@ use url::Url;
 
 /// The part that goes online. It follows no redirect by itself, keeps no cookies and checks certificates.
 pub trait Web: Send + Sync {
-    fn get(&self, address: &Url, headers: &[(&str, &str)]) -> Result<Answer, WebError>;
+    /// Connecting and every single read of the body have to end by themselves after `patience`: whoever asked may be gone long
+    /// before, and then only this closes the connection.
+    fn get(
+        &self,
+        address: &Url,
+        headers: &[(&str, &str)],
+        patience: Duration,
+    ) -> Result<Answer, WebError>;
 }
 
 pub struct Answer {
@@ -37,7 +44,7 @@ pub(super) enum Stop {
 }
 
 /// How often to look whether the user changed their mind.
-const LOOK: Duration = Duration::from_millis(50);
+pub(super) const LOOK: Duration = Duration::from_millis(50);
 const PART: usize = 1 << 17;
 
 /// An answer whose body arrives in parts, read by a thread of its own: a server that says nothing holds up nobody who has given up.
@@ -54,16 +61,17 @@ pub(super) fn get(
     web: &Arc<dyn Web>,
     address: &Url,
     headers: &[(&'static str, String)],
-    deadline: Instant,
+    patience: Duration,
     cancellation: &Cancellation,
 ) -> Result<Response, UpdateError> {
+    let deadline = Instant::now() + patience;
     let (head_to, head) = mpsc::sync_channel(1);
     let (parts_to, parts) = mpsc::sync_channel(1);
     let (web, address, headers) = (Arc::clone(web), address.clone(), headers.to_vec());
     let reader = thread::Builder::new().name("download".into());
     let started = reader.spawn(move || {
         let headers: Vec<_> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
-        match web.get(&address, &headers) {
+        match web.get(&address, &headers, patience) {
             Ok(answer) => {
                 let head: Head = (answer.status, answer.location, answer.length);
                 if head_to.send(Ok(head)).is_ok() {

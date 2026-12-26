@@ -42,6 +42,13 @@ impl ProtectedPlaces {
     }
 }
 
+impl ProtectedPlaces {
+    /// Such a place, or a folder that has one in it.
+    pub(super) fn has(&self, path: &str) -> bool {
+        self.all().any(|p| same_path(p, path) || is_under(p, path))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
     Unclear,
@@ -157,13 +164,14 @@ pub fn refuse(path: &str, places: &ProtectedPlaces, pc: &dyn PcView) -> Option<R
 }
 
 /// The program file of an app that has no folder of its own. It is exactly what the user pointed at, so it may be in a personal
-/// folder.
+/// folder. A folder there would be the user's work, so it is never one.
 pub fn refuse_program_file(
     path: &str,
     places: &ProtectedPlaces,
     pc: &dyn PcView,
 ) -> Option<Reason> {
-    refuse_text(path, places, &[]).or_else(|| refuse_on_disk(path, pc))
+    let refusal = refuse_text(path, places, &[]).or_else(|| refuse_on_disk(path, pc));
+    refusal.or_else(|| (!pc.is_file(path)).then_some(Reason::Unclear))
 }
 
 pub fn refuse_install_folder(
@@ -230,10 +238,7 @@ fn refuse_text(path: &str, places: &ProtectedPlaces, personal: &[String]) -> Opt
         return Some(Reason::SharedFolder);
     }
     let is_inside = |place: &String| is_under(path, place);
-    if places
-        .all()
-        .any(|p| same_path(p, path) || is_under(p, path))
-    {
+    if places.has(path) {
         return Some(Reason::SharedFolder);
     }
     if places.sealed.iter().any(is_inside) {

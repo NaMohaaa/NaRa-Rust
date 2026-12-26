@@ -45,6 +45,11 @@ impl Job {
         !matches!(self.state(), JobState::Ended(..))
     }
 
+    /// Still to be installed, and nobody has said otherwise.
+    fn is_wanted(&self) -> bool {
+        self.is_active() && !self.cancellation.is_cancelled()
+    }
+
     pub fn has_just_installed(&self, now: Instant) -> bool {
         matches!(self.state(), JobState::Ended(StoreResult::Installed { .. }, ended)
             if now.saturating_duration_since(ended) < TRUST)
@@ -106,11 +111,11 @@ impl StoreQueue {
         lock(&self.0.jobs).find(id).cloned()
     }
 
-    /// Asking twice for the same app changes nothing.
+    /// Asking twice for the same app changes nothing, unless the first time was cancelled: then it is installed after that has ended.
     pub fn add(&self, id: &str, name: &str, accepted: Vec<StoreTerms>) -> Arc<Job> {
         let (job, is_first) = {
             let mut jobs = lock(&self.0.jobs);
-            if let Some(same) = jobs.find(id).filter(|job| job.is_active()) {
+            if let Some(same) = jobs.find(id).filter(|job| job.is_wanted()) {
                 return Arc::clone(same);
             }
             let job = Arc::new(Job {
@@ -137,14 +142,19 @@ impl StoreQueue {
 
     pub fn cancel(&self, job: &Arc<Job>) {
         let cancelled = JobState::Ended(StoreResult::Cancelled, Instant::now());
-        let is_possible = job.change(|state| match state {
-            JobState::Waiting => Some(cancelled),
+        // Under the lock of the state, so that nobody hears of it any more who has begun to write files.
+        let is_news = job.change(|state| match state {
+            JobState::Waiting => {
+                job.cancellation.cancel();
+                Some(cancelled)
+            }
             // The store ends it by itself.
-            JobState::Running(progress) if progress.can_be_cancelled() => Some(state),
+            JobState::Running(progress) if progress.can_be_cancelled() => {
+                job.cancellation.cancel().then_some(state)
+            }
             _ => None,
         });
-        if is_possible {
-            job.cancellation.cancel();
+        if is_news {
             self.0.tell(job);
         }
     }

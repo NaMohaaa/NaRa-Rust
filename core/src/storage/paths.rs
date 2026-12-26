@@ -44,6 +44,10 @@ impl Paths {
         self.root.join("packs.json")
     }
 
+    pub fn updates(&self) -> PathBuf {
+        self.root.join("updates")
+    }
+
     pub fn icons(&self) -> PathBuf {
         self.root.join("icons")
     }

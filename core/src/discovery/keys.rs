@@ -53,8 +53,11 @@ pub fn identity_keys(candidate: &AppCandidate) -> Vec<String> {
 
 /// The program or document that is started; `None` for URIs, shell objects and packaged apps.
 pub fn file_path(candidate: &AppCandidate) -> Option<&str> {
-    let target = candidate.target_path.as_deref()?;
-    (!looks_like_uri(target) && !target.starts_with("::")).then_some(target)
+    candidate.target_path.as_deref().filter(|t| is_file(t))
+}
+
+fn is_file(target: &str) -> bool {
+    !looks_like_uri(target) && !target.starts_with("::")
 }
 
 /// The first is the key of the program itself.
@@ -134,12 +137,9 @@ pub fn meaningful_arguments(arguments: Option<&str>, target_file: Option<&str>) 
 }
 
 /// A web page that runs as an app of its own inside a browser or another host.
-pub fn is_hosted_app(candidate: &AppCandidate) -> bool {
-    candidate
-        .arguments
-        .as_deref()
-        .is_some_and(|a| HOSTED_APP.is_match(a))
-        || file_path(candidate).is_some_and(is_browser_host)
+pub fn is_hosted_app(target: Option<&str>, arguments: Option<&str>) -> bool {
+    arguments.is_some_and(|a| HOSTED_APP.is_match(a))
+        || target.is_some_and(|t| is_file(t) && is_browser_host(t))
 }
 
 /// "chrome_proxy.exe" and "msedge_proxy.exe" exist only to start installed web apps.

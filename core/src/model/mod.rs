@@ -12,7 +12,7 @@ pub use apps::{AppCandidate, AppEntry, Catalog, EntryKind, Source, Sources};
 pub use categories::Category;
 pub use hotkey::Hotkey;
 pub use launch::{LaunchKind, LaunchSpec, looks_like_uri};
-pub use moment::Moment;
+pub use moment::{Clock, Moment};
 pub use settings::{
     Backdrop, Click, DesktopMode, FlameSpot, HotkeyAction, IconScale, Layout, Settings, SortMode,
     Theme, UiLanguage, WindowPlacement, parts,

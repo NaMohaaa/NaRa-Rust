@@ -16,12 +16,15 @@ pub use classifier::{Classification, ClassifierInput, classify, is_uninstaller_f
 pub use difference::{Difference, compare, identical, looks_same};
 pub use digest::{Digest, short_id};
 pub use keys::{exe_keys, identity_keys, meaningful_arguments};
+pub(crate) use keys::{is_hosted_app, uri_key, web_app_id};
 pub use manifests::{GameManifest, epic_game, steam_game, steam_libraries};
 pub use merge::{Context, PathProbe, PathState, merge};
 pub use names::{
     NameKey, clean, clean_all_versions, fold, is_acronym, strip_decorations, versions_conflict,
 };
-pub(crate) use paths::{extension, file_name, folder, install_root_of_folder};
+pub(crate) use paths::{
+    extension, file_name, file_stem, folder, install_root_of_folder, is_structural_folder,
+};
 pub use paths::{
     file_name_without_extension, install_root, is_on_server, is_under, is_versioned,
     is_windows_path, normalize, product_folder, same_path,

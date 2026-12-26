@@ -1,4 +1,4 @@
-//! The apps that NaRa offers to install.
+//! The apps that NaRa offers to install without a search.
 
 /// `name` and `text` are shown through `Language::text`, names of apps as they are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

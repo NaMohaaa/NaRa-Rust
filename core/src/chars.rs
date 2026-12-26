@@ -153,6 +153,15 @@ pub fn starts_ignoring_case(text: &str, start: &str) -> bool {
     start.chars().map(to_upper).all(|c| rest.next() == Some(c))
 }
 
+/// What comes after `start`, if the text begins with it.
+pub fn rest_ignoring_case<'a>(text: &'a str, start: &str) -> Option<&'a str> {
+    let mut rest = text.chars();
+    let is_start = start
+        .chars()
+        .all(|c| rest.next().map(to_upper) == Some(to_upper(c)));
+    is_start.then_some(rest.as_str())
+}
+
 pub fn ends_ignoring_case(text: &str, end: &str) -> bool {
     let mut rest = text.chars().rev().map(to_upper);
     end.chars()

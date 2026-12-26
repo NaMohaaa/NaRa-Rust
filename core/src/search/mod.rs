@@ -5,7 +5,7 @@ pub mod aliases;
 
 mod document;
 pub(crate) mod fold;
-mod keyboard;
+pub(crate) mod keyboard;
 mod matcher;
 mod query;
 

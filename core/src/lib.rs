@@ -15,4 +15,7 @@ pub mod search;
 pub mod storage;
 pub mod store;
 mod sync;
+pub mod uninstalling;
 pub mod updates;
+
+pub use sync::Cancellation;

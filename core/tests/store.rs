@@ -1,9 +1,9 @@
-//! What NaRa offers to install.
+//! What NaRa offers to install, and how it is found.
 
 #![allow(clippy::unwrap_used)]
 
 use nara_core::language::Language;
-use nara_core::store::{Offer, SHELF, find};
+use nara_core::store::*;
 use std::collections::HashSet;
 
 fn offers() -> Vec<&'static Offer> {
@@ -94,4 +94,129 @@ fn everything_is_translated() {
             "{arabic}"
         );
     }
+}
+
+fn app(id: &str, name: &str) -> StoreApp {
+    StoreApp {
+        id: id.into(),
+        name: name.into(),
+        installed: None,
+    }
+}
+
+#[test]
+fn the_name_that_was_typed_comes_first() {
+    let found = vec![
+        app("A.Tracker", "Discord History Tracker"),
+        app("B.Bot", "MyDiscordBot"),
+        app("C.Tag", "Chat"),
+        app("D.Discord", "Discord"),
+        app("E.Word", "Better Discord"),
+        app("d.discord", "Discord"),
+    ];
+    let ids = |most| -> Vec<_> {
+        let ordered = order(found.clone(), "discord", most).into_iter();
+        ordered.map(|a| a.id).collect()
+    };
+    let expected = ["D.Discord", "A.Tracker", "E.Word", "B.Bot", "C.Tag"];
+    assert_eq!(ids(10), expected);
+    assert_eq!(ids(1), expected[..1]);
+}
+
+#[test]
+fn errors_say_what_happened() {
+    for (status, error, installer, expected) in [
+        ("InstallError", 0, 1223, "It was cancelled."),
+        ("InstallError", 0x8A15010C, 0, "It was cancelled."),
+        (
+            "InstallError",
+            0x8A150105,
+            5,
+            "There is not enough space on the drive.",
+        ),
+        (
+            "DownloadError",
+            0x8A150008,
+            0,
+            "The download didn't finish. Check your internet connection and try again.",
+        ),
+        (
+            "DownloadError",
+            0x8A150011,
+            0,
+            "The downloaded file is not the one the maker announced, so it was not opened. Try again in a day or two.",
+        ),
+        (
+            "DownloadError",
+            0x800700E1,
+            0,
+            "Windows or your virus scanner blocked the downloaded file, so it was not opened.",
+        ),
+        (
+            "InstallError",
+            0x8A150056,
+            0,
+            "This app can't be installed while NaRa runs as administrator. Start NaRa normally and try again.",
+        ),
+        (
+            "InstallError",
+            0x8A150006,
+            2,
+            "The app's own setup stopped with error 2.",
+        ),
+        (
+            "InternalError",
+            0x80004005,
+            0,
+            "Windows reports error 0x80004005.",
+        ),
+        ("InternalError", 0, 0, "The installation didn't finish."),
+    ] {
+        let error = StoreError::explain(status, error, installer);
+        assert_eq!(error.text(Language::English), expected);
+    }
+}
+
+#[test]
+fn a_missing_restart_is_no_failure() {
+    for (error, installer, expected) in [
+        (0, 0, false),
+        (0, 3010, true),
+        (0x8A150006, 1641, true),
+        (0x8A15010B, 0, true),
+        (0x8A150006, 1603, false),
+    ] {
+        assert_eq!(is_restart(error, installer), expected);
+    }
+}
+
+#[test]
+fn words_belong_to_apps_that_are_offered() {
+    assert!(WORDS.iter().all(|(id, _)| find(id).is_some()));
+    assert_no_two(WORDS.iter().map(|(id, _)| *id));
+}
+
+#[test]
+fn the_shelf_is_found_by_what_its_apps_do() {
+    for (typed, id) in [
+        ("browser", "Google.Chrome"),
+        ("متصفح", "Mozilla.Firefox"),
+        ("واتساب", "9NKSQGP7F2NH"),
+        ("whatsapp", "9NKSQGP7F2NH"),
+        ("ديسكورد", "Discord.Discord"),
+        ("discrod", "Discord.Discord"),
+        ("فك الضغط", "7zip.7zip"),
+        ("ألعاب", "Valve.Steam"),
+        ("password", "Bitwarden.Bitwarden"),
+    ] {
+        assert!(on_shelf(typed).contains(&id), "{typed}");
+    }
+}
+
+#[test]
+fn letters_from_the_wrong_layout_become_a_name() {
+    assert_eq!(for_winget("سفثشة"), "steam");
+    assert_eq!(for_winget("steam"), "steam");
+    assert!(on_shelf("سفثشة").contains(&"Valve.Steam"));
+    assert!(on_shelf("zzqqxx").is_empty());
 }

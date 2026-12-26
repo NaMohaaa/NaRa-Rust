@@ -1,5 +1,3 @@
-//! Which versions there are.
-
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

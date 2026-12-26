@@ -8,6 +8,9 @@ use time::{Date, Duration, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOf
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Moment(OffsetDateTime);
 
+/// Where the time comes from. Tests have one that stands still.
+pub type Clock = Box<dyn Fn() -> Moment + Send + Sync>;
+
 impl Moment {
     pub fn now() -> Self {
         let now = OffsetDateTime::now_utc();
@@ -75,8 +78,16 @@ impl Moment {
 
     /// The date on this PC at that time.
     pub fn day(self) -> Date {
-        let here = self.0.checked_to_offset(local_offset(self.0));
-        here.unwrap_or(self.0).date()
+        self.on_this_pc().0.date()
+    }
+
+    /// The same point in time, by the clock of this PC.
+    pub fn on_this_pc(self) -> Self {
+        Self(
+            self.0
+                .checked_to_offset(local_offset(self.0))
+                .unwrap_or(self.0),
+        )
     }
 
     /// When that date began on this PC.

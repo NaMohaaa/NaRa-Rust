@@ -10,7 +10,7 @@ use crate::library::reconcile::find_moves;
 use crate::library::rules::{self, unique_by};
 use crate::log;
 use crate::model::{
-    AppEntry, AppUserData, ArchivedShortcut, LibraryData, ManualApp, Moment, Settings,
+    AppEntry, AppUserData, ArchivedShortcut, Clock, LibraryData, ManualApp, Moment, Settings,
 };
 use crate::packs::{Pack, PackLibrary};
 use crate::sync::Turns;
@@ -147,8 +147,6 @@ pub struct BackupFile {
     pub path: PathBuf,
     pub when: Moment,
 }
-
-type Clock = Box<dyn Fn() -> Moment + Send + Sync>;
 
 pub struct Backups {
     folder: PathBuf,

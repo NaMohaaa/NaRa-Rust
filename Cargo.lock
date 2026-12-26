@@ -1705,6 +1705,7 @@ dependencies = [
  "time",
  "unicode-general-category",
  "unicode-normalization",
+ "url",
 ]
 
 [[package]]

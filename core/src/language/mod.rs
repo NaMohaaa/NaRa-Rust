@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
+use time::Date;
 
 /// Chosen once, before the first text is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,6 +34,22 @@ struct Table {
 static ARABIC: LazyLock<Option<Table>> =
     LazyLock::new(|| serde_json::from_str(include_str!("arabic.json")).ok());
 
+/// As they are called in the Gulf and in Egypt.
+const ARABIC_MONTHS: [&str; 12] = [
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+];
+
 // First strong isolate … pop: what is between them keeps its own direction and does not disturb the rest of the sentence.
 const ISOLATE: char = '\u{2068}';
 const END_ISOLATE: char = '\u{2069}';
@@ -58,6 +75,15 @@ impl Language {
             Self::English => fill(english, values, Cow::Borrowed),
             Self::Arabic => fill_arabic(self.text(english), values),
         }
+    }
+
+    /// "25 December", for a date in a sentence.
+    pub fn day_and_month(self, date: Date) -> String {
+        let month = match self {
+            Self::English => date.month().to_string(),
+            Self::Arabic => ARABIC_MONTHS[usize::from(u8::from(date.month())) - 1].to_owned(),
+        };
+        format!("{} {month}", date.day())
     }
 
     /// A text about a number of things, which is always {0}: `count(3, "{0} app", "{0} apps", &[])`.

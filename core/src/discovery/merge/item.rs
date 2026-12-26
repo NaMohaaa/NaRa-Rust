@@ -49,7 +49,10 @@ impl Item {
             root: own.and_then(paths::install_root),
             product: own.and_then(paths::product_folder),
             location: location.map(paths::normalize),
-            is_hosted: keys::is_hosted_app(&candidate),
+            is_hosted: keys::is_hosted_app(
+                candidate.target_path.as_deref(),
+                candidate.arguments.as_deref(),
+            ),
             is_from_extra_folder,
             launch_rank: launch_rank(&candidate),
             name_rank: name_rank(&candidate, is_from_extra_folder),

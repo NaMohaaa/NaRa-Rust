@@ -2,7 +2,17 @@
 
 pub mod categories;
 mod chars;
+pub mod diary;
 pub mod discovery;
+pub mod language;
+pub mod library;
+pub mod log;
 pub mod model;
+pub mod own_name;
+pub mod packs;
 mod pattern;
 pub mod search;
+pub mod storage;
+pub mod store;
+mod sync;
+pub mod updates;

@@ -1,6 +1,6 @@
 use super::{Category, LaunchSpec, Moment};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
-use std::ops::{BitOr, BitOrAssign};
+use std::ops::{BitAnd, BitOr, BitOrAssign};
 
 /// Where an app can be found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -57,8 +57,38 @@ impl Sources {
     pub const NONE: Self = Self(0);
     pub const ALL: Self = Self(u8::MAX);
 
+    /// The number that the C# version has for a set. `None` when no source belongs to it.
+    pub(crate) fn from_bits(bits: i32) -> Option<Self> {
+        let known = bits.to_le_bytes()[0];
+        (known != 0 || bits == 0).then_some(Self(known))
+    }
+
+    /// `None` when one of the names is none of a source.
+    pub(crate) fn parse(names: &str) -> Option<Self> {
+        names
+            .split(',')
+            .map(str::trim)
+            .try_fold(Self::NONE, |sources, name| {
+                let is = |known: &str| known.eq_ignore_ascii_case(name);
+                let known = Source::ALL.into_iter().find(|s| is(s.name()));
+                match known {
+                    Some(source) => Some(sources | source),
+                    None if is("All") => Some(Self::ALL),
+                    None => is("None").then_some(sources),
+                }
+            })
+    }
+
     pub fn has(self, source: Source) -> bool {
         self.0 & Self::from(source).0 != 0
+    }
+
+    pub fn is_none(self) -> bool {
+        self == Self::NONE
+    }
+
+    pub fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
     }
 
     pub fn iter(self) -> impl Iterator<Item = Source> {
@@ -69,6 +99,20 @@ impl Sources {
 impl From<Source> for Sources {
     fn from(source: Source) -> Self {
         Self(1 << source as u8)
+    }
+}
+
+impl BitAnd for Sources {
+    type Output = Self;
+    fn bitand(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+}
+
+impl BitOr for Sources {
+    type Output = Self;
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
     }
 }
 
@@ -107,18 +151,7 @@ impl Serialize for Sources {
 impl<'de> Deserialize<'de> for Sources {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
         let text = String::deserialize(from)?;
-        let mut sources = Self::NONE;
-        for name in text.split(',').map(str::trim) {
-            let is = |known: &str| known.eq_ignore_ascii_case(name);
-            if is("All") {
-                sources = Self::ALL;
-            } else if let Some(source) = Source::ALL.into_iter().find(|s| is(s.name())) {
-                sources |= source;
-            } else if !is("None") {
-                return Err(D::Error::custom(format!("no source: {name}")));
-            }
-        }
-        Ok(sources)
+        Self::parse(&text).ok_or_else(|| D::Error::custom(format!("no sources: {text}")))
     }
 }
 

@@ -21,9 +21,10 @@ pub use merge::{Context, PathProbe, PathState, merge};
 pub use names::{
     NameKey, clean, clean_all_versions, fold, is_acronym, strip_decorations, versions_conflict,
 };
+pub(crate) use paths::{extension, file_name, folder, install_root_of_folder};
 pub use paths::{
-    install_root, is_on_server, is_under, is_versioned, is_windows_path, normalize, product_folder,
-    same_path,
+    file_name_without_extension, install_root, is_on_server, is_under, is_versioned,
+    is_windows_path, normalize, product_folder, same_path,
 };
 pub use programs::{
     APP_DATA_THRESHOLD, EXTRA_FOLDER_THRESHOLD, ExeFacts, PROGRAM_FILES_THRESHOLD, ProgramFile,

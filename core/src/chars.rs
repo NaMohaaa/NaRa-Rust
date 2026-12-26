@@ -55,6 +55,25 @@ pub fn is_mark_or_format(c: char) -> bool {
         )
 }
 
+/// Signs without a width, some of which turn the direction of writing around.
+pub fn is_invisible(c: char) -> bool {
+    // Marks that only choose how the sign before them looks.
+    let is_selector = matches!(
+        c,
+        '\u{034F}' | '\u{17B4}' | '\u{17B5}' | '\u{180B}'..='\u{180F}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0000}'..='\u{E0FFF}'
+    );
+    is_selector || get_general_category(c) == Category::Format
+}
+
+/// Looks like a space, and is one or is not.
+pub fn is_empty_sign(c: char) -> bool {
+    let is_blank_letter = matches!(
+        c,
+        '\u{115F}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{FFA0}'
+    );
+    is_blank_letter || c.is_whitespace() || c.is_control()
+}
+
 /// One character for one, whatever the language of Windows.
 pub fn to_lower(c: char) -> char {
     single(c, c.to_lowercase())
@@ -104,6 +123,17 @@ pub fn upper(text: &str) -> String {
 /// .NET counts in UTF-16 units, so every rule about lengths does.
 pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
+}
+
+/// Its beginning, of at most this length.
+pub fn first(text: &str, longest: usize) -> &str {
+    let mut length = 0;
+    let mut signs = text.char_indices();
+    let end = signs.find(|(_, c)| {
+        length += c.len_utf16();
+        length > longest
+    });
+    end.map_or(text, |(at, _)| &text[..at])
 }
 
 pub fn is_letter_or_digit(c: char) -> bool {

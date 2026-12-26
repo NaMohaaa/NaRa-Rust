@@ -150,10 +150,7 @@ fn name_rank(c: &AppCandidate, is_from_extra_folder: bool) -> u8 {
 
 fn is_suggested(manual: &AppCandidate) -> bool {
     manual.launch.as_ref().is_some_and(|launch| {
-        // A server's shared folder is a place, not a file with a name.
-        let inside = &launch.target[paths::root_length(&launch.target)..];
-        let file = paths::file_name(inside);
-        let stem = file.rfind('.').map_or(file, |dot| &file[..dot]);
+        let stem = paths::file_name_without_extension(&launch.target);
         chars::same_ignoring_case(manual.name.trim(), stem)
     })
 }

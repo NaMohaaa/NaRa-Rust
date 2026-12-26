@@ -175,6 +175,12 @@ pub(super) fn root_length(path: &str) -> usize {
     }
 }
 
+/// As .NET cuts it: nothing of a drive or of a shared folder of a server is a name, and ".url" has none before its dot.
+pub fn file_name_without_extension(path: &str) -> &str {
+    let name = file_name(&path[root_length(path)..]);
+    name.rfind('.').map_or(name, |dot| &name[..dot])
+}
+
 pub fn file_stem(path: &str) -> &str {
     let name = file_name(path);
     match name.rfind('.') {

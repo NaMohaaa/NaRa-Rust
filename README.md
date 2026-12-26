@@ -2,12 +2,12 @@
 
 A separate version of [NaRa](https://github.com/NaMohaaa/NEXUS), the app launcher for Windows, written in Rust.
 
-**State: the first part, the search, is done. There is nothing to install yet.** The finished NaRa is the C# version; it stays as it is and keeps getting
+**State: most of the core is done, but there is no window and nothing to install yet.** The finished NaRa is the C# version; it stays as it is and keeps getting
 its own updates. Nothing in this project changes it, and this version never touches its files or settings.
 
 - [What "the same" means](docs/PARITY-CONTRACT.md): what this version must do exactly like the C# one, and how that is checked.
 - [What is ported](docs/PROGRESS.md), and how it was compared with the C# version.
-- `docs/behaviour/` (not written yet): everything the C# version does, written down from its source.
+- [Behaviour](docs/behaviour): everything the C# version does, written down from its source.
 - [The trial](docs/TRIAL.md): one page in Tauri with 200 apps, and how much memory it needs.
 
 ## Where things are

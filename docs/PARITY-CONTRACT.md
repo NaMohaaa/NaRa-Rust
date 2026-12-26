@@ -29,4 +29,4 @@ both exist side by side. So both must be able to run on the same PC without shar
 
 ## Changes
 
-None yet.
+- 2026-12-26: the owner chose Tauri as the interface kit. The trial is described in [TRIAL.md](TRIAL.md).

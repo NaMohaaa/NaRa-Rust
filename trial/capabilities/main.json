@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The page asks for the list of apps and nothing else, so it needs no permission of Tauri's own.",
+  "windows": ["main"],
+  "permissions": []
+}

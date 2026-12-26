@@ -1,0 +1,43 @@
+/* The colours are NaRa's own (src/Nexus.App/Theming/Tokens.xaml). Only logical directions here, so Arabic mirrors by itself. */
+:root {
+  color-scheme: dark light;
+  --base: #0f1115; --panel: #ffffff0d; --stroke: #ffffff12; --field: #ffffff0f; --field-stroke: #ffffff1a; --hover: #ffffff12;
+  --text: #f3f5f9; --muted: #a9b0be; --accent: #5b8cff; --accent-soft: #5b8cff2e;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --base: #f1f3f7; --panel: #ffffffa6; --stroke: #10182814; --field: #ffffffb3; --field-stroke: #1018281f; --hover: #1018280f;
+    --text: #171a21; --muted: #4e5666; --accent-soft: #5b8cff29;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  display: grid; grid-template-columns: 220px 1fr; background: var(--base); color: var(--text); overflow: hidden; user-select: none;
+  font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+}
+nav { padding: 20px 12px; border-inline-end: 1px solid var(--stroke); overflow-y: auto; }
+button, input { font: inherit; color: inherit; border-radius: 8px; border: 1px solid transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+nav button { display: block; width: 100%; padding: 8px 12px; margin-block-end: 2px; background: none; color: var(--muted); text-align: start; }
+nav button:hover, #apps button:hover { background: var(--hover); }
+nav button[aria-current] { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 var(--accent); }
+[dir="rtl"] nav button[aria-current] { box-shadow: inset -3px 0 var(--accent); }
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px 28px 8px; }
+h1 { flex: 1; font: 600 26px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+#search, #language { background: var(--field); border-color: var(--field-stroke); padding: 7px 12px; }
+#search { width: min(260px, 100%); }
+#status { padding: 0 28px 12px; color: var(--muted); }
+#apps {
+  flex: 1; overflow-y: auto; list-style: none; padding: 4px 28px 28px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: 56px; gap: 10px;
+}
+#apps button {
+  width: 100%; height: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-align: start;
+  background: var(--panel); border-color: var(--stroke); border-radius: 12px;
+}
+#apps img { width: 32px; height: 32px; }
+#apps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { body { grid-template-columns: 130px 1fr; } header, #status, #apps { padding-inline: 14px; } }
+@media (forced-colors: active) { nav button[aria-current] { outline: 2px solid Highlight; } }

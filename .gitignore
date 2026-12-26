@@ -1,3 +1,4 @@
 /target/
+/trial/gen/
 *.pdb
 /scan*.json

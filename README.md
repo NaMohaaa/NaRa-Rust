@@ -7,3 +7,11 @@ its own updates. Nothing in this project changes it, and this version never touc
 
 - [What "the same" means](docs/PARITY-CONTRACT.md): what this version must do exactly like the C# one, and how that is checked.
 - `docs/behaviour/`: everything the C# version does, written down from its source.
+- [The trial](docs/TRIAL.md): one page in Tauri with 200 apps, and how much memory it needs.
+
+## Build the trial
+
+Needs Rust and the C++ build tools of Visual Studio 2022. `cargo test` runs the tests, `cargo run --release -- --lang ar` opens it in Arabic.
+Keep the build files out of OneDrive: set `CARGO_TARGET_DIR` to a folder outside it.
+
+The icons in `trial/ui/apps` are trademarks of their owners, and only there to show which app is meant.

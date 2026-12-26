@@ -67,6 +67,13 @@ pub fn files(folder: &str, depth: usize, endings: &[&str]) -> Vec<Listed> {
     found
 }
 
+/// Shortcuts to programs and to addresses.
+pub fn shortcut_files(folder: &str, is_deep: bool) -> Vec<String> {
+    let depth = if is_deep { usize::MAX } else { 0 };
+    let found = files(folder, depth, &[".lnk", ".url"]);
+    found.into_iter().map(|file| file.path).collect()
+}
+
 fn collect(folder: &str, depth: usize, endings: &[&str], found: &mut Vec<Listed>) {
     for entry in entries(folder) {
         let path = join(folder, &entry.name);

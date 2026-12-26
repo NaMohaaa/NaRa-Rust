@@ -20,4 +20,4 @@ mod sync;
 pub mod uninstalling;
 pub mod updates;
 
-pub use sync::Cancellation;
+pub use sync::{Cancellation, lock};

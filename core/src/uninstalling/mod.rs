@@ -10,6 +10,7 @@ mod planner;
 mod reclaimed;
 mod reg_file;
 mod registry_guard;
+mod removal;
 
 pub use batch::{Batch, KeptApp, WhyKept, is_same_program, seen_elsewhere};
 pub use burning::{is_gone, will_go};
@@ -23,6 +24,7 @@ pub use planner::{Planner, is_offered, is_windows_package};
 pub use reclaimed::{BinnedItem, MeasuredPlace, Reclaimed, bytes_text};
 pub use reg_file::{removal as removal_file, value as value_file};
 pub use registry_guard::{RegistryPlaces, allows as allows_key};
+pub use removal::{Mention, Removal, RemovedItem, UninstallError, WhyStayed};
 
 use crate::chars::same_ignoring_case;
 use crate::language::{Language, Value};

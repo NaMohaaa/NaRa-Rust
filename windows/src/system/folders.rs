@@ -57,6 +57,12 @@ impl Folder {
     }
 }
 
+/// Where the programs of Windows itself are.
+pub fn system_folder() -> String {
+    let windows = Folder::Windows.path();
+    format!(r"{}\System32", windows.as_deref().unwrap_or(r"C:\Windows"))
+}
+
 /// Those that there are, each of them once.
 pub(crate) fn distinct(paths: impl IntoIterator<Item = Option<String>>) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();

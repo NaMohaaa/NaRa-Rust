@@ -10,6 +10,7 @@ use nara_core::discovery::{
 };
 use nara_core::log;
 use nara_core::model::{AppCandidate, LaunchKind, LaunchSpec, Source};
+use nara_core::uninstalling::canonical;
 use std::collections::HashSet;
 use std::fs;
 
@@ -39,6 +40,26 @@ impl AppSource for Games {
         scan_epic(&mut found, cancellation)?;
         Ok(found)
     }
+}
+
+/// Folders that hold one folder for each game.
+pub fn libraries_of_this_pc() -> Vec<String> {
+    let steam = libraries(&steam_folders()).into_iter();
+    let steam = steam.flat_map(|library| [join(&library, "common"), library]);
+    let mut games = Vec::new();
+    // What could not be read is only one place less to look after.
+    let _ = scan_steam(&mut games, &Cancellation::default());
+    let _ = scan_epic(&mut games, &Cancellation::default());
+    let games = games.into_iter().filter_map(|game| game.install_location);
+    let gog = Key::open(Hive::LocalMachine, r"SOFTWARE\WOW6432Node\GOG.com\Games");
+    let gog = gog.into_iter().flat_map(|games| {
+        let names = games.sub_key_names().into_iter();
+        names.filter_map(move |name| games.sub_key(&name)?.text("path"))
+    });
+    let above = games
+        .chain(gog)
+        .filter_map(|game| parent(&canonical(&game)?));
+    distinct(steam.chain(above).map(Some))
 }
 
 fn read_text(path: &str) -> Option<String> {

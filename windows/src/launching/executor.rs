@@ -2,6 +2,7 @@ use super::environment;
 use crate::system::ItemList;
 use nara_core::chars::is_blank;
 use std::ffi::c_void;
+use std::os::windows::io::{FromRawHandle, OwnedHandle};
 use windows::Win32::Foundation::{E_NOINTERFACE, ERROR_FILE_NOT_FOUND, HINSTANCE, HWND};
 use windows::Win32::System::Com::{IServiceProvider, IServiceProvider_Impl};
 use windows::Win32::System::JobObjects::{
@@ -14,7 +15,7 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Shell::{
     ICreateProcessInputs, ICreatingProcess, ICreatingProcess_Impl, SEE_MASK_FLAG_HINST_IS_SITE,
     SEE_MASK_FLAG_LOG_USAGE, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
-    SEE_MASK_UNICODE, SHELLEXECUTEINFOW, ShellExecuteExW,
+    SEE_MASK_NOCLOSEPROCESS, SEE_MASK_UNICODE, SHELLEXECUTEINFOW, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, GetForegroundWindow, GetWindowThreadProcessId,
@@ -40,6 +41,15 @@ pub struct Request<'a> {
 
 /// Opens something through the same door as Explorer, so that UAC, SmartScreen, file types and Store apps all work.
 pub fn execute(request: &Request<'_>) -> Result<()> {
+    open(request, false).map(drop)
+}
+
+/// The same for somebody who wants to wait for the end. `None` when Windows gave it to a program that already runs.
+pub fn start(request: &Request<'_>) -> Result<Option<OwnedHandle>> {
+    open(request, true)
+}
+
+fn open(request: &Request<'_>, wants_process: bool) -> Result<Option<OwnedHandle>> {
     // SAFETY: a plain call. The new window may only come to the front when whoever is there allows it.
     let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
     environment::tidy();
@@ -65,6 +75,9 @@ pub fn execute(request: &Request<'_>) -> Result<()> {
     // This thread ends right afterwards, so nothing may be left running on it.
     let mut how =
         SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_UNICODE | SEE_MASK_FLAG_LOG_USAGE;
+    if wants_process {
+        how |= SEE_MASK_NOCLOSEPROCESS;
+    }
     let mut item = std::ptr::null_mut::<c_void>();
     if let What::Item(list) = request.what {
         how |= SEE_MASK_INVOKEIDLIST;
@@ -102,7 +115,12 @@ pub fn execute(request: &Request<'_>) -> Result<()> {
         } else {
             error
         }
-    })
+    })?;
+    let process = info.hProcess.0;
+    // SAFETY: Windows only gives a handle when it was asked for, and then it is ours to close.
+    let process = (wants_process && !process.is_null())
+        .then(|| unsafe { OwnedHandle::from_raw_handle(process) });
+    Ok(process)
 }
 
 /// The owner of a question by Windows. Without one it can open in the taskbar, which looks as if nothing had happened. A window of

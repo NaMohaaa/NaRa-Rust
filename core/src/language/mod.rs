@@ -203,7 +203,7 @@ mod tests {
     #[test]
     #[allow(clippy::unwrap_used)]
     fn every_text_in_the_sources_is_translated() {
-        static USED: Pattern = Pattern::case_sensitive(&[r#"\.(text|fill)\(\s*"([^"]+)""#]);
+        static USED: Pattern = Pattern::case_sensitive(&[r#"\.(text|fill)\(\s*"([^"\\]|\\.)+""#]);
         let mut folders = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
         let mut texts: BTreeSet<String> = Category::ALL.iter().map(|c| c.name().into()).collect();
         let errors = [
@@ -225,7 +225,8 @@ mod tests {
                         .into_iter()
                         .map(String::from)
                         .collect::<Vec<_>>();
-                    texts.extend(found.iter().map(|f| f.split('"').nth(1).unwrap().into()));
+                    let inner = |f: &String| f[f.find('"').unwrap() + 1..f.len() - 1].to_owned();
+                    texts.extend(found.iter().map(|f| inner(f).replace("\\\"", "\"")));
                 }
             }
         }

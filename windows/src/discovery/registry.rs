@@ -242,7 +242,8 @@ pub fn program_of(command: &str) -> Option<String> {
     split(command.trim()).map(|(program, _)| program)
 }
 
-fn split(command: &str) -> Option<(String, &str)> {
+/// The program of a command, and what stands behind it.
+pub fn split(command: &str) -> Option<(String, &str)> {
     if let Some(rest) = command.strip_prefix('"') {
         let (program, arguments) = rest.split_once('"')?;
         return Some((as_path(program)?, arguments));

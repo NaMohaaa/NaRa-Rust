@@ -157,8 +157,13 @@ fn name_of_item(link: &IShellLinkW) -> Option<String> {
     take(name.ok()?)
 }
 
-/// Asks Windows Installer which file such a shortcut starts. Only looks into its list, and never starts a repair.
-fn advertised_target(shortcut: &str) -> Option<String> {
+/// The code of the product that such a shortcut belongs to. `None` when Windows Installer did not make it.
+pub(crate) fn installer_product(shortcut: &str) -> Option<String> {
+    installer_ids(shortcut).map(|(product, _)| product)
+}
+
+/// Its product and component.
+fn installer_ids(shortcut: &str) -> Option<(String, String)> {
     let (mut product, mut feature, mut component) =
         (Buffer::new(39), Buffer::new(39), Buffer::new(39));
     // SAFETY: the function wants room for 39 characters each.
@@ -170,7 +175,12 @@ fn advertised_target(shortcut: &str) -> Option<String> {
     if result != 0 {
         return None;
     }
-    let (product, component) = (product.text()?, component.text()?);
+    Some((product.text()?, component.text()?))
+}
+
+/// Asks Windows Installer which file such a shortcut starts. Only looks into its list, and never starts a repair.
+fn advertised_target(shortcut: &str) -> Option<String> {
+    let (product, component) = installer_ids(shortcut)?;
     let mut path = Buffer::new(1024);
     let mut length = path.length();
     // SAFETY: the buffer is as long as `length` says.

@@ -1,13 +1,17 @@
 use super::event::Event;
 use super::text::{Buffer, expand_variables};
-use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, WIN32_ERROR};
-use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY, REG_DWORD,
-    REG_EXPAND_SZ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, REG_SZ, REG_VALUE_TYPE,
-    RegCloseKey, RegEnumKeyExW, RegEnumValueW, RegNotifyChangeKeyValue, RegOpenKeyExW,
-    RegQueryInfoKeyW, RegQueryValueExW,
+use nara_core::chars::same_ignoring_case;
+use windows::Win32::Foundation::{
+    ERROR_FILE_NOT_FOUND, ERROR_INVALID_PARAMETER, ERROR_MORE_DATA, ERROR_PATH_NOT_FOUND,
+    ERROR_SUCCESS, FILETIME, WIN32_ERROR,
 };
-use windows::core::HSTRING;
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY, REG_BINARY, REG_DWORD,
+    REG_EXPAND_SZ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, REG_SZ, REG_VALUE_TYPE,
+    RegCloseKey, RegDeleteKeyValueW, RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW,
+    RegNotifyChangeKeyValue, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetKeyValueW,
+};
+use windows::core::{HSTRING, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Hive {
@@ -22,6 +26,16 @@ impl Hive {
             Self::LocalMachine => "HKEY_LOCAL_MACHINE",
             Self::CurrentUser => "HKEY_CURRENT_USER",
         }
+    }
+
+    /// The hive and the rest of a full path.
+    pub fn split(path: &str) -> Option<(Self, &str)> {
+        let (start, rest) = path.split_once('\\')?;
+        let hives = [Self::LocalMachine, Self::CurrentUser];
+        let hive = hives
+            .into_iter()
+            .find(|hive| same_ignoring_case(hive.name(), start))?;
+        Some((hive, rest))
     }
 
     pub(crate) fn handle(self) -> HKEY {
@@ -70,16 +84,29 @@ impl Drop for Key {
 impl Key {
     /// `None` when there is no such key or it may not be read.
     pub fn open(hive: Hive, path: &str) -> Option<Self> {
-        Self::open_in(hive.handle(), path, format!(r"{}\{path}", hive.name()))
+        Self::find(hive, path).ok().flatten()
     }
 
-    fn open_in(parent: HKEY, name: &str, path: String) -> Option<Self> {
+    /// Tells one that is not there from one that may not be read.
+    pub fn find(hive: Hive, path: &str) -> Result<Option<Self>> {
+        let result = Self::open_in(hive.handle(), path, format!(r"{}\{path}", hive.name()));
+        match result {
+            Ok(key) => Ok(Some(key)),
+            Err(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn open_in(parent: HKEY, name: &str, path: String) -> std::result::Result<Self, WIN32_ERROR> {
         let mut handle = HKEY::default();
         let access = KEY_READ | KEY_WOW64_64KEY;
         // SAFETY: the parent is open, and the name lives as long as the call.
         let result =
             unsafe { RegOpenKeyExW(parent, &HSTRING::from(name), None, access, &mut handle) };
-        result.is_ok().then_some(Self { handle, path })
+        match result {
+            ERROR_SUCCESS => Ok(Self { handle, path }),
+            error => Err(error),
+        }
     }
 
     /// From the hive on: `HKEY_CURRENT_USER\Software\…`.
@@ -88,7 +115,7 @@ impl Key {
     }
 
     pub fn sub_key(&self, name: &str) -> Option<Self> {
-        Self::open_in(self.handle, name, format!(r"{}\{name}", self.path))
+        Self::open_in(self.handle, name, format!(r"{}\{name}", self.path)).ok()
     }
 
     pub fn sub_key_names(&self) -> Vec<String> {
@@ -133,11 +160,38 @@ impl Key {
 
     /// `""` is the value without a name.
     pub fn value(&self, name: &str) -> Option<Value> {
+        let (kind, data) = self.data(name).ok()?;
+        Some(value_of(kind, data))
+    }
+
+    /// Whether there is such a value. An error when Windows does not say.
+    pub fn has_value(&self, name: &str) -> Result<bool> {
+        match self.data(name) {
+            Ok(_) => Ok(true),
+            Err(ERROR_FILE_NOT_FOUND) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// A text that can be written back exactly as it is, and whether it has variables. `None` for everything else.
+    pub fn exact_text(&self, name: &str) -> Option<(String, bool)> {
+        let (kind, data) = self.data(name).ok()?;
+        let (Value::Text(text) | Value::Expandable(text)) = value_of(kind, data.clone()) else {
+            return None;
+        };
+        let units = text.encode_utf16().chain([0]);
+        let bytes: Vec<u8> = units.flat_map(u16::to_le_bytes).collect();
+        // Some leave out the zero at the end.
+        let is_same = bytes == data || bytes[..bytes.len() - 2] == data;
+        is_same.then_some((text, kind == REG_EXPAND_SZ))
+    }
+
+    fn data(&self, name: &str) -> std::result::Result<(REG_VALUE_TYPE, Vec<u8>), WIN32_ERROR> {
         let name = HSTRING::from(name);
         let mut data = vec![0; 512];
         let mut kind = REG_VALUE_TYPE::default();
         loop {
-            let mut length = u32::try_from(data.len()).ok()?;
+            let mut length = u32::try_from(data.len()).map_err(|_| ERROR_MORE_DATA)?;
             let (to, size) = (Some(data.as_mut_ptr()), Some(&raw mut length));
             // SAFETY: `data` is as long as `length` says, and everything lives as long as the call.
             let result =
@@ -148,7 +202,10 @@ impl Key {
                 continue;
             }
             data.truncate(length as usize);
-            return result.is_ok().then(|| value_of(kind, data));
+            return match result {
+                ERROR_SUCCESS => Ok((kind, data)),
+                error => Err(error),
+            };
         }
     }
 
@@ -207,6 +264,56 @@ impl Key {
     }
 }
 
+/// Writes a value, and makes the key when it is not there yet.
+pub fn set_value(hive: Hive, path: &str, name: &str, value: &Value) -> Result<()> {
+    check(path)?;
+    let text = |text: &str| -> Vec<u8> {
+        let units = text.encode_utf16().chain([0]);
+        units.flat_map(u16::to_le_bytes).collect()
+    };
+    let (kind, data) = match value {
+        Value::Text(value) => (REG_SZ, text(value)),
+        Value::Expandable(value) => (REG_EXPAND_SZ, text(value)),
+        Value::Number(number) => (REG_DWORD, number.to_le_bytes().to_vec()),
+        Value::Other(bytes) => (REG_BINARY, bytes.clone()),
+    };
+    let length = u32::try_from(data.len()).map_err(|_| ERROR_INVALID_PARAMETER)?;
+    let (path, name) = (HSTRING::from(path), HSTRING::from(name));
+    let from = Some(data.as_ptr().cast());
+    // SAFETY: `data` is as long as `length` says, and everything lives as long as the call.
+    unsafe { RegSetKeyValueW(hive.handle(), &path, &name, kind.0, from, length) }.ok()
+}
+
+/// It is fine when there is none.
+pub fn delete_value(hive: Hive, path: &str, name: &str) -> Result<()> {
+    check(path)?;
+    let (path, name) = (HSTRING::from(path), HSTRING::from(name));
+    // SAFETY: both texts live as long as the call.
+    fine_when_missing(unsafe { RegDeleteKeyValueW(hive.handle(), &path, &name) })
+}
+
+/// Deletes a key with everything in it. It is fine when there is none.
+pub fn delete_key(hive: Hive, path: &str) -> Result<()> {
+    check(path)?;
+    // SAFETY: the text lives as long as the call, and is not empty, which would mean the whole hive.
+    fine_when_missing(unsafe { RegDeleteTreeW(hive.handle(), &HSTRING::from(path)) })
+}
+
+fn fine_when_missing(result: WIN32_ERROR) -> Result<()> {
+    match result {
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Ok(()),
+        result => result.ok(),
+    }
+}
+
+/// NaRa never writes to the first level of a hive. A path with a gap in it was put together wrongly.
+fn check(path: &str) -> Result<()> {
+    let is_whole = path.contains('\\') && !path.split('\\').any(|name| name.trim().is_empty());
+    is_whole
+        .then_some(())
+        .ok_or_else(|| ERROR_INVALID_PARAMETER.into())
+}
+
 fn value_of(kind: REG_VALUE_TYPE, data: Vec<u8>) -> Value {
     let text = || {
         let units = data
@@ -244,6 +351,59 @@ mod tests {
         assert!(key.last_write() > 0);
         assert_eq!(key.value("there is no such value"), None);
         assert!(Key::open(Hive::CurrentUser, r"Software\there is no such key").is_none());
+    }
+
+    #[test]
+    fn writes_and_removes_only_what_it_is_told_to() {
+        let path = format!(r"Software\NaRa-Rust-Tests\registry {}", std::process::id());
+        let user = Hive::CurrentUser;
+        let values = [
+            ("text", Value::Text("سلام \"a\"".into())),
+            ("path", Value::Expandable(r"%TEMP%\a".into())),
+            ("", Value::Number(7)),
+            ("bytes", Value::Other(vec![3, 0, 1])),
+        ];
+        for (name, value) in &values {
+            set_value(user, &path, name, value).unwrap();
+        }
+        let key = Key::open(user, &path).unwrap();
+        for (name, value) in &values {
+            assert_eq!(key.value(name).as_ref(), Some(value));
+            assert!(key.has_value(name).unwrap());
+        }
+        assert_eq!(key.exact_text("path"), Some((r"%TEMP%\a".into(), true)));
+        assert_eq!(key.exact_text("bytes"), None);
+        delete_value(user, &path, "text").unwrap();
+        delete_value(user, &path, "text").unwrap();
+        assert!(!key.has_value("text").unwrap());
+        assert_eq!(key.value_names().len(), 3);
+        drop(key);
+        for wrong in [
+            "",
+            "Software",
+            r"Software\",
+            r"Software\\a",
+            r"\a",
+            r"a\ \b",
+        ] {
+            assert!(delete_key(user, wrong).is_err(), "{wrong}");
+        }
+        delete_key(user, &path).unwrap();
+        delete_key(user, &path).unwrap();
+        assert!(Key::find(user, &path).unwrap().is_none());
+        // The last one of several test runs takes the parent along.
+        let parent = Key::open(user, r"Software\NaRa-Rust-Tests").unwrap();
+        if parent.sub_key_names().is_empty() {
+            delete_key(user, r"Software\NaRa-Rust-Tests").unwrap();
+        }
+    }
+
+    #[test]
+    fn full_paths_are_taken_apart() {
+        let split = Hive::split(r"hkey_current_user\Software\A");
+        assert_eq!(split, Some((Hive::CurrentUser, r"Software\A")));
+        assert_eq!(Hive::split(r"HKEY_CLASSES_ROOT\a"), None);
+        assert_eq!(Hive::split("HKEY_LOCAL_MACHINE"), None);
     }
 
     #[test]

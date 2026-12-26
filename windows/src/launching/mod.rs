@@ -1,7 +1,7 @@
 //! Starts apps, opens their folder, and puts shortcuts on the desktop.
 
 mod environment;
-mod executor;
+pub(crate) mod executor;
 mod packages;
 mod shortcuts;
 #[cfg(test)]
@@ -50,7 +50,7 @@ impl Default for Launcher {
 }
 
 /// An error of Windows as one for the user.
-fn failure(error: &windows::core::Error, subject: &str, as_admin: bool) -> LaunchError {
+pub(crate) fn failure(error: &windows::core::Error, subject: &str, as_admin: bool) -> LaunchError {
     let reason = Some(error.message().trim().to_owned()).filter(|reason| !reason.is_empty());
     LaunchError::windows(error.code().0.cast_unsigned(), subject, as_admin, reason)
 }
@@ -260,7 +260,7 @@ fn app_id(target: &str) -> &str {
 }
 
 /// The scheme of an address that Windows can open. One letter would be a drive.
-fn scheme(uri: &str) -> Option<&str> {
+pub(crate) fn scheme(uri: &str) -> Option<&str> {
     static ADDRESS: Pattern = Pattern::new(&[r"^[a-z][a-z0-9+.\-]+:[^\s\x00-\x1F]"]);
     let is_address = ADDRESS.is_match(uri) && !uri.contains(char::is_control);
     is_address
@@ -269,7 +269,7 @@ fn scheme(uri: &str) -> Option<&str> {
         .map(|(scheme, _)| scheme)
 }
 
-fn has_handler(scheme: &str) -> bool {
+pub(crate) fn has_handler(scheme: &str) -> bool {
     let scheme = HSTRING::from(scheme);
     [ASSOCSTR_PROGID, ASSOCSTR_COMMAND].into_iter().any(|what| {
         let mut length = 0;

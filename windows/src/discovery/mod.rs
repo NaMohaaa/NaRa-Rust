@@ -19,11 +19,12 @@ mod tests;
 mod url_file;
 
 pub(crate) use candidates::LAUNCHABLE;
-pub(crate) use listing::is_cloud_only;
+pub(crate) use games::libraries_of_this_pc as game_libraries;
+pub(crate) use listing::{created_at, is_cloud_only, shortcut_files};
 pub use probe::DiskProbe;
 pub(crate) use probe::is_remote;
 pub use program_files::inspect;
-pub(crate) use registry::UNINSTALL_KEYS;
+pub(crate) use registry::{UNINSTALL_KEYS, split as split_command};
 pub use registry::{icon_file, program_of};
 pub use url_file::UrlFile;
 

@@ -104,7 +104,7 @@ impl Pattern {
         })
     }
 
-    #[cfg(test)]
+    /// For tests: a pattern with a mistake in it matches nothing.
     pub fn compiles(&self) -> bool {
         self.regex().is_some()
     }

@@ -1,0 +1,40 @@
+[package]
+name = "nara-windows"
+version = "0.1.0"
+description = "What NaRa asks Windows, and tells it"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+nara-core = { path = "../core" }
+time = "0.3.55"
+windows = { version = "0.62.2", features = [
+    "ApplicationModel",
+    "Foundation_Collections",
+    "Management_Deployment",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_ApplicationInstallationAndServicing",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+# The only crate that talks to the Windows API, and therefore the only one with unsafe code. Each block says why it is right.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"

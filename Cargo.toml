@@ -1,5 +1,5 @@
 [workspace]
-members = ["core", "trial"]
+members = ["core", "trial", "windows"]
 resolver = "3"
 
 [workspace.package]

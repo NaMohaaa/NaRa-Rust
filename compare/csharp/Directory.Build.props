@@ -1,0 +1,6 @@
+<Project>
+  <!-- Outside OneDrive. -->
+  <PropertyGroup>
+    <ArtifactsPath>$(USERPROFILE)\.nara-build\compare</ArtifactsPath>
+  </PropertyGroup>
+</Project>

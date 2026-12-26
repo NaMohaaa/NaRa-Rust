@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Asks the C# version and writes down its answers. Uses its finished library, never its sources. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NexusCore Condition="'$(NexusCore)' == ''">$(USERPROFILE)\.nexus-build\artifacts\bin\Nexus.Core\debug\Nexus.Core.dll</NexusCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Nexus.Core" HintPath="$(NexusCore)" />
+  </ItemGroup>
+</Project>

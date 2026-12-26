@@ -1,7 +1,7 @@
 //! Re-reads text typed with the wrong keyboard layout: "ؤاقخةث" are the keys of "chrome" on the standard Arabic (101) layout,
 //! "сркщьу" on the Russian one.
 
-use super::chars;
+use crate::chars;
 
 // Same physical keys, row by row. The B key types two letters (lam-alef), which is written as '\u{FEFB}' here.
 const LATIN: &str = "`qwertyuiop[]asdfghjkl;'zxcvbnm,./";

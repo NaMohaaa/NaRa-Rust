@@ -60,8 +60,19 @@ pub fn to_lower(c: char) -> char {
     single(c, c.to_lowercase())
 }
 
+/// Only for comparing. .NET leaves "ı" and "ſ" alone, because their capitals are the ones of "i" and "s" as well, and it knows the
+/// capitals of the Greek letters with iota, which Rust spells with two characters.
 fn to_upper(c: char) -> char {
-    single(c, c.to_uppercase())
+    match c {
+        'ı' | 'ſ' => c,
+        '\u{1F80}'..='\u{1F87}' | '\u{1F90}'..='\u{1F97}' | '\u{1FA0}'..='\u{1FA7}' => moved(c, 8),
+        '\u{1FB3}' | '\u{1FC3}' | '\u{1FF3}' => moved(c, 9),
+        _ => single(c, c.to_uppercase()),
+    }
+}
+
+fn moved(c: char, by: u32) -> char {
+    char::from_u32(c as u32 + by).unwrap_or(c)
 }
 
 fn single(c: char, mut mapped: impl Iterator<Item = char>) -> char {
@@ -79,4 +90,52 @@ pub fn compare(a: &str, b: &str) -> Ordering {
 /// By whole characters, as .NET's `OrdinalIgnoreCase` does: here an emoji comes after "ﬁ", in `compare` before it.
 pub fn compare_ignoring_case(a: &str, b: &str) -> Ordering {
     a.chars().map(to_upper).cmp(b.chars().map(to_upper))
+}
+
+pub fn lower(text: &str) -> String {
+    text.chars().map(to_lower).collect()
+}
+
+/// Two texts are the same without case when these are equal.
+pub fn upper(text: &str) -> String {
+    text.chars().map(to_upper).collect()
+}
+
+/// .NET counts in UTF-16 units, so every rule about lengths does.
+pub fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+pub fn is_letter_or_digit(c: char) -> bool {
+    is_letter(c) || is_digit(c)
+}
+
+pub fn is_nonspacing_mark(c: char) -> bool {
+    !c.is_ascii() && category(c) == Category::NonspacingMark
+}
+
+pub fn same_ignoring_case(a: &str, b: &str) -> bool {
+    a.chars().map(to_upper).eq(b.chars().map(to_upper))
+}
+
+pub fn starts_ignoring_case(text: &str, start: &str) -> bool {
+    let mut rest = text.chars().map(to_upper);
+    start.chars().map(to_upper).all(|c| rest.next() == Some(c))
+}
+
+pub fn ends_ignoring_case(text: &str, end: &str) -> bool {
+    let mut rest = text.chars().rev().map(to_upper);
+    end.chars()
+        .rev()
+        .map(to_upper)
+        .all(|c| rest.next() == Some(c))
+}
+
+pub fn contains_ignoring_case(text: &str, part: &str) -> bool {
+    upper(text).contains(&upper(part))
+}
+
+/// Nothing but spaces, or nothing at all.
+pub fn is_blank(text: Option<&str>) -> bool {
+    text.is_none_or(|t| t.trim().is_empty())
 }

@@ -1,0 +1,254 @@
+[games]
+id: Microsoft.Xbox, Microsoft.GamingApp, Microsoft.GamingServices, Microsoft.MicrosoftSolitaire, Microsoft.Minecraft
+id: 38985CA0., king.com., ROBLOXCORPORATION., BethesdaSoftworks., ElectronicArts., NVIDIACorp.GeForceNow
+id: battlenet://, com.epicgames.launcher://apps, uplay://, origin://, origin2://, goggalaxy://, riotclient://
+exe: steam, steamwebhelper, epicgameslauncher, battle.net, battle.net launcher, riotclientservices, leagueclient*, valorant*
+exe: galaxyclient, eadesktop, ealauncher, ubisoftconnect, upc, uplay, playnite*, heroic, itch, amazon games, minecraftlauncher
+exe: robloxplayer*, retroarch, pcsx2*, rpcs3, xenia*, yuzu, ryujinx, citra-qt, cemu, ppsspp*, duckstation*, mgba, snes9x*, desmume*
+exe: melonds, project64, hd-player, bluestacks*, dnplayer, noxplayer, geforcenow, xboxapp, xboxpcapp, gamebar, cs2, csgo, dota2
+exe: fortniteclient*, osu!, gta5, gtav, rdr2, eldenring, overwatch*, wow, wowclassic, hearthstone, genshinimpact, starrail
+exe: zenlesszonezero, deadbydaylight*, rocketleague, r5apex*, tslgame, helldivers2, cyberpunk2077, terraria, vrchat, curseforge
+exe: vortex, modorganizer, prismlauncher, multimc, tlauncher, steamunlocked-launcher
+is: steam, xbox, xbox app, epic games, origin, ea, ea app, uplay, roblox, doom, portal, hades, celeste, squad, rust game, control ultimate edition
+is: chess, sudoku, itch, heroic, osu, minecraft, terraria, dolphin, xenia, yuzu, citra, cemu, nightlight, nightlight desktop
+has: epic games launcher, battle net, riot client, riot vanguard, league of legends, valorant, teamfight tactics, legends of runeterra
+has: call of duty, black ops, modern warfare, warzone, overwatch, diablo, hearthstone, world of warcraft, starcraft, warcraft
+has: heroes of the storm, counter strike, dota 2, team fortress, half life, left 4 dead, portal 2, grand theft auto, gta v, gta iv
+has: red dead redemption, rockstar games, social club, ubisoft connect, assassins creed, far cry, rainbow six, watch dogs, ea sports
+has: fifa, battlefield, the sims, apex legends, need for speed, mass effect, dead space, star wars, dragon age, minecraft launcher
+has: roblox player, fortnite, rocket league, fall guys, among us, genshin impact, honkai, zenless zone zero, wuthering waves, pubg
+has: elden ring, dark souls, sekiro, armored core, resident evil, street fighter, monster hunter, devil may cry, tekken, soulcalibur
+has: dragon ball, silent hill, metal gear, final fantasy, kingdom hearts, nier automata, persona 5, yakuza, like a dragon, god of war
+has: the last of us, horizon zero dawn, horizon forbidden west, ghost of tsushima, uncharted, spider man, helldivers, death stranding
+has: cyberpunk 2077, the witcher, baldurs gate, divinity original sin, elder scrolls, skyrim, fallout, starfield, doom eternal
+has: wolfenstein, dishonored, hitman, tomb raider, deus ex, just cause, life is strange, mortal kombat, batman arkham, hogwarts legacy
+has: forza horizon, forza motorsport, halo infinite, gears of war, age of empires, sea of thieves, flight simulator, truck simulator
+has: cities skylines, civilization, total war, crusader kings, europa universalis, hearts of iron, stellaris, football manager, nba 2k
+has: wwe 2k, efootball, borderlands, bioshock, stardew valley, hollow knight, cuphead, dead by daylight, phasmophobia, lethal company
+has: outlast, escape simulator, backrooms, split fiction, it takes two, ark survival, valheim, subnautica, no mans sky, palworld
+has: satisfactory, factorio, rimworld, dont starve, sons of the forest, escape from tarkov, hunt showdown, dayz, war thunder
+has: world of tanks, world of warships, lost ark, black desert, path of exile, guild wars, runescape, albion online, eve online, vrchat
+has: beat saber, geometry dash, retroarch, pcsx2, rpcs3, ppsspp, dolphin emulator, duckstation, ryujinx, project64, bluestacks, ldplayer
+has: noxplayer, gameloop, geforce now, game bar, xbox, playnite, gog galaxy, amazon games, humble app, curseforge, mod organizer
+has: vortex mod manager, steamunlocked, steamworks, anti cheat, anticheat, easyanticheat, battleye, solitaire, minesweeper, mahjong
+has: candy crush, asphalt legends, steam support
+in: steamapps, riot games, riot vanguard, epic games, battle.net, rockstar games, ubisoft, ubisoft game launcher, gog galaxy, gog games
+in: ea games, electronic arts, origin games, xboxgames, amazon games, roblox, .minecraft, playnite, pcsx2, rpcs3, retroarch
+by: valve, epic games, blizzard entertainment, activision, riot games, electronic arts, ubisoft, rockstar games, cd projekt red, gog com
+by: bethesda softworks, bandai namco, bandai namco entertainment, capcom, square enix, sega, konami, atari, 2k, 2k games
+by: take two interactive, mojang, mojang studios, roblox corporation, fromsoftware, behaviour interactive, hazelight studios
+by: netherrealm studios, treyarch, infinity ward, sledgehammer games, red barrels, pine studio, bungie, respawn entertainment
+by: naughty dog, insomniac games, playstation pc, playstation studios, sony interactive entertainment, xbox game studios
+by: warner bros games, deep silver, thq nordic, paradox interactive, focus entertainment, devolver digital, annapurna interactive
+by: team17, coffee stain, re logic, supergiant games, team cherry, innersloth, mediatonic, psyonix, larian studios, hoyoverse
+by: cognosphere, mihoyo, kuro games, krafton, pubg corporation, nexon, ncsoft, wargaming, wargaming net, gaijin entertainment, garena
+by: tencent games, netease games, facepunch studios, crytek, remedy entertainment, io interactive, frontier developments, scs software
+by: sports interactive, firaxis, gearbox software, id software, pcsx2 team, libretro, denuvo, battleye, king com, zynga, gameloft
+by: triiodide studios, uploadhaven
+about: game, games, gaming, video game, game launcher, emulator, multiplayer, mod manager
+
+[development]
+id: Microsoft.WindowsTerminal, Microsoft.VisualStudio, PythonSoftwareFoundation., Microsoft.Windows.DevHome, CanonicalGroupLimited.
+id: TheDebianProject., KaliLinux., Microsoft.PowerShell, MicrosoftCorporationII.WindowsSubsystem, Microsoft.WinDbg, cc.arduino, Kicad.
+id: JR.InnoSetup, com.jlcpcb, com.squirrel.GitHubDesktop, com.squirrel.Postman
+exe: code, code - insiders, codium, vscodium, cursor, windsurf, devenv, rider64, idea64, pycharm64, webstorm64, clion64, goland64
+exe: phpstorm64, rubymine64, datagrip64, rustrover64, studio64, eclipse, netbeans64, sublime_text, sublime_merge, notepad++, gvim, nvim*
+exe: runemacs, windowsterminal, wt, git-bash, git-gui, git-cmd, gitk, githubdesktop, gitkraken, sourcetree, tortoisegit*, postman
+exe: insomnia, docker desktop, node, python, python3*, pythonw, py, spyder, anaconda-navigator, rstudio, rgui, matlab, arduino, arduino ide
+exe: kicad, eeschema, pcbnew, gerbview, pcb_calculator, pl_editor, bitmap2component, ltspice, putty, puttygen, mobaxterm, securecrt
+exe: dbeaver, heidisql, ssms, azuredatastudio, mysqlworkbench, pgadmin4, mongodbcompass, unity, unity hub, unrealeditor, godot*, gamemaker
+exe: cmake-gui, qtcreator, compil32, makensisw, fiddler*, charles, dnspy*, ilspy, x64dbg, x32dbg, x96dbg, ida64, ghidra*, ollydbg, hxd*
+exe: imhex, dependencies, ollama, ollama app, lm studio, javacpl, powershell, powershell_ise, pwsh, virtualbox, vmware, vmplayer, jlcone
+exe: stm32cubeide, stm32cubemx, uv4, thonny, easyeda*, x2, robloxstudio*
+is: git, node, rider, cursor, windsurf, zed, fork, atom, vim, neovim, emacs, terminal, uv, go, ruby, perl, php, scratch, eclipse, processing
+is: antigravity, kiro, trae
+has: visual studio, visual studio code, vs code, vscode, intellij, pycharm, webstorm, clion, phpstorm, goland, rubymine, datagrip, jetbrains
+has: android studio, netbeans, sublime text, sublime merge, notepad++, git bash, git gui, git cmd, github, gitlab, gitkraken, sourcetree
+has: tortoisegit, tortoisesvn, node js, nodejs, python, jupyter, anaconda, miniconda, spyder, rstudio, r for windows, matlab, arduino
+has: kicad, schematic editor, pcb editor, gerber viewer, drawing sheet editor, easyeda, altium designer, jlcone, stm32, stm32cubeide
+has: stm32cubemx, keil, mplab, esp idf, espressif, platformio, thonny, mu editor, docker, podman, rancher desktop, subsystem for linux
+has: ubuntu, debian, kali linux, opensuse, postman, dbeaver, heidisql, mysql, postgresql, pgadmin, mongodb, sql server, azure data studio
+has: unity, unity hub, unreal engine, godot, gamemaker, cmake, llvm, mingw, msys2, qt creator, qt designer, inno setup, nsis, wix toolset
+has: java, jdk, openjdk, eclipse temurin, eclipse ide, amazon corretto, dotnet sdk, net sdk, windows sdk, windows software development kit
+has: rustup, golang, go programming language, strawberry perl, xampp, wampserver, laragon, powershell, windows terminal, command prompt
+has: dev home, putty, mobaxterm, x64dbg, ghidra, ida pro, ida free, ilspy, dnspy, fiddler, charles proxy, virtualbox, vmware, hyper v manager
+has: ollama, lm studio, claude code, codex cli, roblox studio, proteus, ltspice, fritzing, saleae logic, pe viewer, lua, hex editor
+has: resource hacker, windbg, github copilot, google antigravity
+in: nodejs, java, git, kicad, microsoft visual studio, microsoft vs code, jetbrains, arduino ide, android studio, windows kits
+in: python*, inno setup*, windowspowershell, unity, xampp
+by: jetbrains, git development community, github, node js foundation, openjs foundation, python software foundation, arduino, kicad
+by: oracle, docker, eclipse foundation, eclipse adoptium, eclipse org, astral software, jrsoftware org, jialichuang, jlcpcb, easyeda
+by: espressif systems, stmicroelectronics, segger, microchip technology, texas instruments, hashicorp, postman, axosoft, mathworks
+by: unity technologies, godot engine, ollama, vmware, wolfram research, anaconda, jgraph
+about: source code editor, code editor, text editor, ide, integrated development environment, development environment, compiler, debugger
+about: sdk, software development kit, software development, developer, developers, terminal emulator, terminal, programming language, programming
+about: database, serial monitor, command line, pcb, microcontroller, circuit
+
+[creative]
+id: Microsoft.Paint, Microsoft.MSPaint, Microsoft.Microsoft3DViewer, Microsoft.Print3D, Clipchamp., Shapr3D., com.canva, AutodeskInc., com.streamlabs, com.tiktok.livestudio
+id: Elgato.Studio, 25189fuomag9.Video2X, AdobeSystemsIncorporated., Adobe., com.squirrel.Figma
+exe: blender, blender-launcher, photoshop, illustrator, indesign, afterfx, adobe premiere pro, adobe media encoder, adobe audition
+exe: lightroom, resolve, fusion360, fusionlauncher, canva, figma, gimp*, krita, inkscape, paintdotnet, mspaint, clipstudiopaint, sai2
+exe: obs64, obs32, streamlabs obs, streamlabs desktop, xsplit*, bambu-studio, orca-slicer, prusa-slicer, ultimaker-cura, crealityprint
+exe: chitubox*, lycheeslicer, meshmixer, freecad, sldworks, acad, 3dsmax, maya, cinema 4d, zbrush, houdini*, sketchup, rhino, audacity
+exe: fl64, reaper, shotcut, openshot-qt, kdenlive, handbrake, losslesscut, capcut, jianyingpro, aseprite, darktable, rawtherapee
+exe: ezcad2, ezcad3, lightburn, lasergrbl
+is: paint, maya, cura, fusion, resolve, reaper, creative cloud, houdini, affinity, vegas
+has: blender, davinci, davinci resolve, blackmagic, fairlight, fusion 360, autodesk, autocad, 3ds max, photoshop, illustrator, premiere pro
+has: premiere rush, after effects, adobe express, adobe audition, adobe animate, indesign, lightroom, creative cloud, adobe bridge
+has: media encoder, substance 3d, affinity designer, affinity photo, affinity publisher, canva, figma, sketchup, gimp, krita, inkscape
+has: paint net, paint 3d, clip studio paint, medibang, coreldraw, corel painter, shapr3d, solidworks, onshape, freecad, openscad, tinkercad
+has: rhinoceros, cinema 4d, zbrush, marvelous designer, daz studio, bambu studio, orca slicer, orcaslicer, prusaslicer, ultimaker cura
+has: creality, chitubox, lychee slicer, lightburn, ezcad, lasergrbl, obs studio, streamlabs, xsplit, twitch studio, tiktok live studio
+has: elgato studio, 4k capture utility, game capture hd, capcut, filmora, vegas pro, movie maker, movavi, clipchamp, camtasia, hitfilm
+has: shotcut, kdenlive, openshot, lightworks, losslesscut, handbrake, topaz, video2x, video enhancer, upscayl, audacity, fl studio
+has: ableton live, cubase, studio one, pro tools, bandlab, ocenaudio, darktable, rawtherapee, capture one, luminar neo, picsart, pixlr
+has: aseprite, stable diffusion, comfyui, aitum, aitum vertical, voicemod, garageband
+in: blackmagic design, adobe, obs-studio, autodesk, blender foundation, bambu studio
+by: adobe, blackmagic design, blender foundation, autodesk, canva, figma, serif, corel, bambulab, bambu lab, prusa research, ultimaker
+by: creality, maxon, sidefx, celsys, obs project, general workings, splitmedialabs, topaz labs, steinberg, ableton, image line
+by: native instruments, avid, presonus, magix, techsmith, krita foundation, gimp team, aitum
+about: video editor, video editing, photo editor, photo editing, image editor, image editing, drawing, painting, illustration, animation
+about: 3d modeling, 3d modelling, 3d printing, slicer, cad, screen recorder, screen recording, streaming software, live streaming, live studio
+about: audio editor, digital audio workstation, graphic design, music production, upscaler, laser engraving
+
+[media]
+id: Microsoft.ZuneMusic, Microsoft.ZuneVideo, Microsoft.Windows.Photos, Microsoft.OneDrive.Photos, Microsoft.WindowsCamera
+id: Microsoft.WindowsSoundRecorder, Microsoft.Windows.MediaPlayer, SpotifyAB., AppleInc.iTunes, AppleInc.AppleMusic, AppleInc.AppleTV
+id: SoundcloudLtd., BytedancePte.Ltd.TikTok, 4DF9E0F8.Netflix, AmazonVideo., Disney., AppleInc.iCloud_nzyj5cx40ttqa!iCloudPhoto
+exe: spotify, vlc, potplayer*, mpc-hc*, mpc-be*, mpv, mpvnet, wmplayer, itunes, applemusic, foobar2000, winamp, musicbee, aimp, plex*, kodi
+exe: stremio*, jellyfin*, smplayer, gom, kmplayer*, tidal, deezer, moviebox*, i_view*, imageglass, xnview*, nomacs, calibre
+is: photos, camera, music, movies, tv, tidal, twitch, plex, youtube, tiktok, hulu, disney+, max, kindle, spotify, deezer, anghami, shahid
+has: spotify, vlc, vlc media player, potplayer, media player, windows media player, mpv, itunes, apple music, apple tv, youtube music
+has: youtube, soundcloud, amazon music, foobar2000, winamp, musicbee, aimp, plex media, kodi, stremio, jellyfin, emby, gom player
+has: kmplayer, netflix, prime video, disney plus, hbo max, starzplay, crunchyroll, tiktok, moviebox, movieboxpro, popcorn time, google photos
+has: photos legacy, irfanview, xnview, imageglass, faststone, quicktime, sound recorder, voice recorder, groove music, movies tv
+has: films tv, audible, calibre, shared albums, soundtrack, ipod, winyl, shahid, anghami, viki
+by: spotify, videolan, kakao, daum communications, plex, xbmc foundation, netflix, deezer, soundcloud, movieboxpro, irfan skiljan
+about: media player, music player, video player, audio player, music streaming, music, movies, photo viewer, image viewer, photo gallery
+about: radio, podcast, podcasts, karaoke
+
+[communication]
+id: MSTeams, MicrosoftTeams, Microsoft.SkypeApp, Microsoft.OutlookForWindows, microsoft.windowscommunicationsapps, 5319275A.WhatsApp
+id: TelegramMessengerLLP., Facebook., com.squirrel.Discord, com.squirrel.slack, Microsoft.Messaging, Microsoft.People
+id: Microsoft.Office.OUTLOOK, Microsoft.Office.lync, Microsoft.Office.OcPubMgr, Microsoft.M365Companions_8wekyb3d8bbwe!People
+exe: discord*, whatsapp*, telegram, signal, slack, teams, ms-teams, skype, lync, ocpubmgr, zoom, olk, outlook, thunderbird, viber, wechat
+exe: weixin, qq, messenger, ts3client*, teamspeak, mumble, ciscocollabhost, botim, beeper, mailbird, mailclient, proton mail*
+is: teams, signal, zoom, slack, mail, people, messages, messaging, line, qq, x, threads, element, imo, webex, facebook, instagram, reddit
+has: discord, whatsapp, telegram, slack, microsoft teams, skype, zoom workplace, zoom meetings, outlook, thunderbird, viber, wechat
+has: messenger, facebook, instagram, snapchat, linkedin, twitter, teamspeak, mumble, guilded, google meet, google chat, webex, gotomeeting
+has: botim, mailbird, em client, proton mail, gmail, yahoo mail, beeper, mattermost, rocket chat, jitsi, ringcentral, dingtalk, kakaotalk
+has: mail and calendar, skype for business
+by: discord, slack technologies, telegram, telegram fz llc, signal, zoom video communications, zoom communications, viber media
+by: teamspeak systems, whatsapp
+about: chat, messaging, messages, email client, mail client, e mail, email, video conferencing, video calls, video meetings, voice chat
+
+[internet]
+id: Microsoft.MicrosoftEdge, Microsoft.BingNews, Microsoft.BingSports, Microsoft.BingFinance, Microsoft.BingSearch, Mozilla.
+exe: chrome, firefox, msedge, brave, opera, vivaldi, comet, arc, iexplore, waterfox, librewolf, zen, maxthon, duckduckgo*, fdm, idman
+exe: qbittorrent, utorrent, bittorrent, transmission-qt, deluge, jdownloader2, nordvpn, expressvpn, protonvpn*, surfshark, openvpn-gui
+exe: wireguard, cloudflare warp, urbanvpn*, tailscale*, filezilla, winscp, cyberduck
+is: brave, opera, arc, comet, edge, chrome, news, msn, zen, safari, transmission, deluge, firefox private browsing
+has: google chrome, chrome, chromium, firefox, microsoft edge, brave browser, opera browser, opera gx, vivaldi, tor browser, duckduckgo
+has: internet explorer, waterfox, librewolf, zen browser, maxthon, yandex browser, uc browser, vpn, nordvpn, expressvpn, protonvpn
+has: surfshark, cyberghost, windscribe, tunnelbear, hotspot shield, urbanvpn, openvpn, wireguard, cloudflare warp, tailscale, zerotier
+has: hamachi, free download manager, internet download manager, jdownloader, qbittorrent, utorrent, bittorrent, filezilla, winscp
+has: cyberduck, google earth, mozilla maintenance service
+by: comet authors, brave software, mozilla, mozilla corporation, opera software, opera norway, vivaldi technologies, tor project, softdeluxe
+by: tonec, nord security, nordvpn, urban cyber security, openvpn, google chrome
+about: web browser, browser, private browsing, vpn, download manager, downloader, torrent, ftp client, proxy
+
+[productivity]
+id: Microsoft.Office., Microsoft.MicrosoftOfficeHub, Microsoft.WindowsNotepad, Microsoft.WindowsCalculator, Microsoft.MicrosoftStickyNotes
+id: Microsoft.Todos, Microsoft.PowerAutomateDesktop, Microsoft.M365Companions, Microsoft.Whiteboard, Microsoft.SkyDrive, Microsoft.OneDrive
+id: OpenAI., Claude_, Anthropic., AppleInc.iCloud, Microsoft.Copilot, Microsoft.MicrosoftJournal
+exe: winword, excel, powerpnt, onenote, onenotem, msaccess, mspub, visio, winproj, setlang, msoev, spreadsheetcompare, notepad, calc
+exe: soffice, swriter, scalc, simpress, acrobat, acrord32, foxitpdf*, foxitreader*, sumatrapdf*, notion, notion calendar, obsidian
+exe: evernote, todoist, logseq, joplin, typora, zotero, onedrive, dropbox, googledrivefs, chatgpt, claude, claude-desktop, copilotapp
+exe: grammarly*, deepl, anki, wps, wpsoffice, wordpad, icloud*, pad.console.host
+is: word, excel, powerpoint, access, publisher, visio, project, tasks, notes, reminders, planner, loop, whiteboard, gemini, grok, todo
+is: to do, copilot, box, craft, bear, focus to do, translator, cowork, lens
+has: microsoft word, microsoft excel, microsoft powerpoint, microsoft access, microsoft publisher, microsoft visio, microsoft project
+has: microsoft office, microsoft 365, office, libreoffice, openoffice, onlyoffice, spreadsheet compare, database compare, onenote
+has: sticky notes, notepad, wordpad, calculator, calendar, adobe acrobat, acrobat reader, foxit, sumatrapdf, pdf, pdfelement, nitro pro
+has: notion, obsidian, evernote, todoist, microsoft to do, trello, asana, clickup, jira, confluence, monday com, logseq, joplin, typora
+has: zotero, mendeley, anki, duolingo, onedrive, dropbox, google drive, google docs, google sheets, google slides, google keep, icloud
+has: chatgpt, claude, google gemini, perplexity, deepseek, notebooklm, grammarly, deepl, google translate, power automate, power bi
+has: tableau, quickbooks, exam prep, capm prep, sharepoint, microsoft whiteboard, microsoft loop
+in: microsoft office, libreoffice*
+by: openai, anthropic, notion labs, document foundation, foxit software, evernote, dropbox, perplexity
+about: spreadsheet, spreadsheets, word processor, documents, document, pdf reader, pdf editor, notes, note taking, to do list, task list
+about: translation, dictionary, assistant, ai assistant, agent, planner, calendar, invoice, accounting, flashcards, study, learning, prep
+
+[hardware]
+id: NVIDIACorp., com.nvidia, RealtekSemiconductor, KingstonTechnologyCompany., AppleInc.AppleDevices, Elgato., AdvancedMicroDevices
+id: AppUp.Intel, NZXT., B9ECED6F., DolbyLaboratories., AD2F1837., E046963F.
+exe: lghub*, nvidia app, nvidia geforce experience, nvcplui, nvidia broadcast, nzxt cam, msiafterburner, msi-kombustor*, rgbfusion, rtss
+exe: icue, armourycrate*, razer*, steelseriesgg*, hwinfo64, hwinfo32, hwmonitor*, cpuz*, gpu-z*, openrgb, signalrgb*, fancontrol, speedfan
+exe: aida64, throttlestop, amdryzenmaster, amdsoftware, radeonsoftware, vjoyconf, joymonitor, vjoylist, vjoyfeeder, streamdeck
+exe: crystaldiskinfo*, diskinfo64, crystaldiskmark*, furmark*, occt, cinebench, samsungmagician, ds4windows, rewasd*, joytokey, x360ce*
+exe: logioptionsplus*, setpoint, wootility, asus driverhub, xim matrix manager
+is: via, camera hub, apple devices
+has: nvidia app, nvidia control panel, nvidia graphics driver, nvidia broadcast, nvidia profile inspector, geforce experience, amd software, radeon, amd chipset, ryzen master, intel graphics, intel arc, intel driver, logitech, g hub
+has: lghub, logi options, logi tune, razer, icue, steelseries, hyperx, nzxt, msi afterburner, msi center, kombustor, dragon center, rivatuner
+has: rgb fusion, rgbfusion, gigabyte control center, aorus, armoury crate, aura sync, asus, asrock, realtek, sound blaster, fury ctrl
+has: samsung magician, hwinfo, hwinfo64, hwinfo32, hwmonitor, cpu z, gpu z, aida64, openrgb, signalrgb, fan control, speedfan, furmark, occt, cinebench
+has: 3dmark, crystaldiskinfo, crystaldiskmark, stream deck, wave link, elgato, vjoy, ds4windows, rewasd, joytokey, xim, chipset
+has: graphics driver, audio driver, device driver, driver package, driverhub, hp smart, steamvr, meta quest, philips hue, dolby access
+has: apple devices, wooting, vial, ipod support, userbenchmark
+in: lghub, nvidia corporation, vjoy, nzxt cam, msi afterburner, rivatuner statistics server, geeks3d, gigabyte, asus, realtek, amd, intel
+in: logitech, razer, corsair, xim technologies
+by: nvidia, advanced micro devices, amd, intel, logitech, logi, razer, corsair, corsair memory, steelseries, nzxt, msi, micro star international
+by: gigabyte, giga byte, asus, asustek, asustek computer, asrock, realtek, realtek semiconductor, kingston technology, samsung electronics
+by: western digital, seagate, crucial, micron, elgato, hp, epson, seiko epson, canon, brother industries, shaul eizikovich, xim technologies
+by: unwinder, geeks3d, cpuid, techpowerup, wacom, synaptics, creative technology, focusrite, hyperx, oculus, dell, lenovo, acer, bjjcz
+by: silicon laboratories, ftdi
+about: rgb, rgb lighting, overclocking, gpu, cpu, fan speed, mouse, keyboard, headset, controller, gamepad, joystick, driver, drivers
+about: hardware monitor, hardware monitoring, benchmark, macro pad, firmware, printer, scanner
+
+[utilities]
+id: Microsoft.ScreenSketch, Microsoft.WindowsAlarms, Microsoft.BingWeather, Microsoft.WindowsMaps, Microsoft.YourPhone
+id: MicrosoftCorporationII.MicrosoftFamily, MicrosoftCorporationII.QuickAssist, Microsoft.RemoteDesktop, 40459File-New-Project.EarTrumpet, SystemInformer
+id: aaflalo.SoundSwitch, Microsoft.PowerToys, WinRAR., AppleInc.iCloud_nzyj5cx40ttqa!iCloudPasswords
+exe: 7zfm, 7zg, winrar, bandizip, peazip, nanazip*, revounin, revouninpro, ccleaner*, everything, sharex, greenshot, lightshot, snagit*
+exe: snippingtool, powertoys*, autohotkey*, rufus*, balenaetcher, teamviewer, anydesk, rustdesk, parsecd, cheat engine, cheatengine-*
+exe: ceregreset, systeminformer, peview, processhacker, procexp*, autoruns*, soundswitch, eartrumpet, voicemeeter*, wallpaper32, wallpaper64
+exe: rainmeter, translucenttb, start11*, fences, quicklook, treesize*, windirstat, wiztree*, teracopy, mbam, avastui, avgui, avp
+exe: esetonlinescanner, egui, dcontrol, 1password, bitwarden, keepass, keepassxc, protonpass, flux, bcuninstaller, recuva*, driverbooster
+exe: lockhunter, winmerge*, freefilesync, syncthing*, localsend*, totalcmd64, totalcmd, dopus, wireshark
+is: everything, clock, weather, maps, parsec, flux, fences, files, passwords, wox, listary, flow launcher
+has: 7 zip, winrar, rar manual, winzip, bandizip, peazip, nanazip, revo uninstaller, bulk crap uninstaller, ccleaner, sharex, greenshot
+has: lightshot, snagit, snipping tool, snip sketch, powertoys, autohotkey, rufus, balena etcher, balenaetcher, ventoy, teamviewer, anydesk
+has: rustdesk, chrome remote desktop, quick assist, phone link, cheat engine, system informer, process hacker, process explorer
+has: process lasso, sysinternals, soundswitch, eartrumpet, voicemeeter, equalizer apo, wallpaper engine, lively wallpaper, rainmeter
+has: displayfusion, soundpad, lossless scaling, borderless gaming
+has: translucenttb, startallback, start11, quicklook, treesize, windirstat, wiztree, teracopy, malwarebytes, avast, avg antivirus
+has: kaspersky, bitdefender, norton 360, mcafee, eset, antivirus, defendercontrol, defender control, 1password, bitwarden, keepass
+has: keepassxc, lastpass, dashlane, proton pass, icloud passwords, macrium reflect, acronis, aomei, easeus, partition wizard, recuva
+has: driver booster, advanced systemcare, lockhunter, winmerge, freefilesync, syncthing, localsend, total commander, directory opus
+has: alarms clock, microsoft family, wireshark, nmap, zenmap, advanced ip scanner, angry ip scanner
+in: cheat engine, systeminformer, winrar, 7-zip, eset, powertoys, vs revo group
+by: igor pavlov, win rar, vs revo group, piriform, winsider seminars, antoine aflalo, voidtools, sysinternals, eset, malwarebytes
+by: kaspersky, avast, gen digital, nortonlifelock, mcafee, bitdefender, teamviewer, anydesk, iobit, auslogics, glarysoft, easeus, minitool
+by: aomei, acronis, stardock, cheat engine, agilebits, bitwarden, wallpaper engine team
+about: uninstaller, archiver, file archiver, compression, cleaner, backup, antivirus, security, password, passwords, password manager
+about: clipboard, screenshot, screenshots, file manager, launcher, remote control, remote, utility, utilities, converter, disk space
+about: wallpaper, optimizer, volume control, tool, tools, system monitor
+
+[system]
+id: Microsoft.WindowsStore, Microsoft.StorePurchaseApp, windows.immersivecontrolpanel, Microsoft.SecHealthUI, Microsoft.GetHelp
+id: Microsoft.Getstarted, Microsoft.WindowsFeedbackHub, MicrosoftWindows., Microsoft.Windows., Microsoft.DesktopAppInstaller
+id: Microsoft.WinAppRuntime, MicrosoftCorporationII.WinAppRuntime, Microsoft.WidgetsPlatformRuntime, Microsoft.StartExperiencesApp
+exe: explorer, control, regedit, taskmgr, mmc, msconfig, msinfo32, cleanmgr, dfrgui, charmap, osk, magnify, narrator, mstsc, perfmon
+exe: resmon, mdsched, recoverydrive, iscsicpl, odbcad32, psr, voiceaccess, livecaptions, systemsettings, winver, dxdiag, msiexec
+is: settings, run, services, store, tips, this pc, recycle bin, magnifier, narrator, defragment and optimize drives, windows installer
+has: control panel, task manager, registry editor, device manager, disk management, disk cleanup, event viewer, task scheduler
+has: computer management, component services, resource monitor, performance monitor, system configuration, system information
+has: memory diagnostic, windows tools, administrative tools, odbc data sources, iscsi initiator, print management, local security policy
+has: group policy, windows defender, windows security, windows update, windows backup, recovery drive, on screen keyboard, voice access
+has: live captions, steps recorder, character map, remote desktop connection, file explorer, microsoft store, get help, get started
+has: feedback hub, click to do, visual c++, redistributable, redistributables, desktop runtime, net runtime, asp net core, webview2
+has: directx, update health tools, app installer, windows app runtime, vulkan runtime, gameinput, bonjour, compatibility fix database
+in: system32, syswow64, systemapps
+in: {1ac14e77-02e7-4e5d-b744-2eb1ae5198b7}, {d65231b0-b2f1-4857-a4ce-a8e7c6ea7d27}, {f38bf404-1d43-42f2-9305-67de0b28fc23}
+by: microsoft windows

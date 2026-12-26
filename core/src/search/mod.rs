@@ -2,13 +2,14 @@
 //! app is used only decide between matches of the same kind.
 
 pub mod aliases;
-mod chars;
+
 mod document;
-mod fold;
+pub(crate) mod fold;
 mod keyboard;
 mod matcher;
 mod query;
 
+use crate::chars;
 use document::IndexedDocument;
 use fold::Mark;
 use matcher::{Level, Place, TokenMatch};

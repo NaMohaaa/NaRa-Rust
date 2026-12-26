@@ -1,4 +1,4 @@
-use super::chars;
+use crate::chars;
 use std::ops::{BitOr, BitOrAssign, Range};
 use unicode_normalization::UnicodeNormalization;
 
@@ -156,6 +156,18 @@ impl FoldedText {
     /// The UTF-16 units of the original text that became this character.
     pub fn source(&self, at: usize) -> Range<usize> {
         self.sources[at].clone()
+    }
+
+    /// The words separated by single spaces, for matching whole words and phrases.
+    pub fn words(&self) -> String {
+        let mut words = String::with_capacity(self.chars.len() + 8);
+        for (i, &c) in self.chars.iter().enumerate() {
+            if i > 0 && self.marks[i].has(Mark::WORD) {
+                words.push(' ');
+            }
+            words.push(c);
+        }
+        words
     }
 
     pub fn mask(&self) -> Mask {

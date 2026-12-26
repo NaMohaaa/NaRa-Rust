@@ -60,7 +60,7 @@ impl Folder {
 /// Where the programs of Windows itself are.
 pub fn system_folder() -> String {
     let windows = Folder::Windows.path();
-    format!(r"{}\System32", windows.as_deref().unwrap_or(r"C:\Windows"))
+    format!(r"{}\system32", windows.as_deref().unwrap_or(r"C:\Windows"))
 }
 
 /// Those that there are, each of them once.

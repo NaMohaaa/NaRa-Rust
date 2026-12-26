@@ -1,6 +1,6 @@
 //! Starts apps, opens their folder, and puts shortcuts on the desktop.
 
-mod environment;
+pub(crate) mod environment;
 pub(crate) mod executor;
 mod packages;
 mod shortcuts;

@@ -142,7 +142,7 @@ fn own_window_in_front() -> HWND {
 }
 
 /// Whether NaRa was started by something that takes everything it started with it when it ends, but lets go of what wants to stay.
-fn is_in_open_job() -> bool {
+pub fn is_in_open_job() -> bool {
     let mut is_in_job = BOOL(0);
     let mut limits = JOBOBJECT_BASIC_LIMIT_INFORMATION::default();
     let size = size_of_val(&limits) as u32;

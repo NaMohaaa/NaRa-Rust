@@ -120,6 +120,27 @@ impl Uninstaller {
         })
     }
 
+    /// The same, with what would be offered if the app were removed now.
+    pub fn previews(
+        &self,
+        which: &[(&AppEntry, &str)],
+        all: &[AppEntry],
+    ) -> Vec<(Plan, Leftovers)> {
+        on_shell_thread(|| {
+            let facts = pc_reader::read(&self.0.places, all.to_vec());
+            let planner = self.0.planner();
+            let plans = which
+                .iter()
+                .map(|(entry, name)| planner.plan(entry, name, &facts));
+            plans
+                .map(|plan| {
+                    let leftovers = planner.leftovers(&plan, &facts);
+                    (plan, leftovers)
+                })
+                .collect()
+        })
+    }
+
     /// What would be offered if the app were removed now.
     pub fn leftovers(&self, plan: &Plan) -> Leftovers {
         on_shell_thread(|| self.leftovers_now(plan))

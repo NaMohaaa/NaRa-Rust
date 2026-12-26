@@ -21,17 +21,7 @@ const PRIVATE: [&str; 6] = [
 /// Makes the variables of this process those that a program started by Explorer would get now. NaRa runs for weeks, and a terminal that
 /// it opens would otherwise not find a tool installed in the meantime. Private ones go, unless the user set them up in Windows.
 pub fn tidy() {
-    let configured = match configured() {
-        Ok(configured) => configured,
-        Err(error) => {
-            log::warn(format_args!("Cannot read the current environment: {error}"));
-            HashMap::new()
-        }
-    };
-    // Variables that are no proper text do not concern NaRa.
-    let current = env::vars_os()
-        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
-    for (name, value) in changes(current.collect(), configured) {
+    for (name, value) in changes_now() {
         // SAFETY: on Windows these can be used from every thread at any time.
         unsafe {
             match value {
@@ -42,7 +32,21 @@ pub fn tidy() {
     }
 }
 
-/// `None` removes a variable.
+/// What `tidy` would change. `None` removes a variable.
+pub fn changes_now() -> Vec<(String, Option<String>)> {
+    let configured = match configured() {
+        Ok(configured) => configured,
+        Err(error) => {
+            log::warn(format_args!("Cannot read the current environment: {error}"));
+            HashMap::new()
+        }
+    };
+    // Variables that are no proper text do not concern NaRa.
+    let current = env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
+    changes(current.collect(), configured)
+}
+
 pub fn changes(
     current: Vec<(String, String)>,
     mut configured: HashMap<String, (String, String)>,

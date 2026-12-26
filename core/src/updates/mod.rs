@@ -51,6 +51,8 @@ pub enum UpdateError {
     /// With the megabytes that would be enough.
     NoSpace(u64),
     CannotSave,
+    /// Windows refused to start the setup.
+    NotStarted,
     Cancelled,
 }
 
@@ -101,6 +103,9 @@ impl UpdateError {
             Self::CannotSave => {
                 language.text("The update couldn't be saved. Restart your PC, then try again.")
             }
+            Self::NotStarted => language.text(
+                "Windows didn't let the update start. A virus scanner or a rule on this PC may block it.",
+            ),
             Self::Cancelled => language.text("It was cancelled."),
         };
         text.to_owned()

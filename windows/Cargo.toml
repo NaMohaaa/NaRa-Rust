@@ -10,6 +10,7 @@ nara-core = { path = "../core" }
 png = "0.18.1"
 roxmltree = "0.21"
 time = "0.3.55"
+url = "2"
 windows = { version = "0.62.2", features = [
     "ApplicationModel",
     "Foundation_Collections",
@@ -17,8 +18,10 @@ windows = { version = "0.62.2", features = [
     "Management_Deployment",
     "Storage_Streams",
     "Win32_Foundation",
+    "System",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
@@ -41,8 +44,10 @@ windows = { version = "0.62.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-# The macro for our own COM objects names it.
+# The macro for our own COM objects names it, and the bindings of WinGet name all three.
+windows-collections = "0.3.2"
 windows-core = "0.62.2"
+windows-future = "0.3.2"
 
 [dev-dependencies]
 serde_json = "1"

@@ -1727,8 +1727,11 @@ dependencies = [
  "roxmltree",
  "serde_json",
  "time",
+ "url",
  "windows",
+ "windows-collections",
  "windows-core",
+ "windows-future",
 ]
 
 [[package]]

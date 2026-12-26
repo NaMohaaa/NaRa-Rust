@@ -15,6 +15,7 @@ mod versions;
 
 pub(crate) use changes::{FolderChanges, What};
 pub use com::{Apartment, on_shell_thread};
+pub(crate) use com::{KeepMta, on_plain_thread};
 pub(crate) use event::{Event, MOST_AT_ONCE, wait_for_any};
 pub(crate) use files::{FileOperation, Watcher, can_add_to, can_move_away, is_there};
 pub use folders::{Folder, expand_guid_prefix, system_folder};

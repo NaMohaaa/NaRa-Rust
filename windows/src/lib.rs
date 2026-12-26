@@ -6,8 +6,10 @@ pub mod discovery;
 pub mod icons;
 pub mod integration;
 pub mod launching;
+pub mod store;
 pub mod system;
 #[cfg(test)]
 mod testing;
 pub mod uninstalling;
+pub mod updating;
 pub mod watching;

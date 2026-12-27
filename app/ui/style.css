@@ -572,4 +572,13 @@ body.quick { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   .ember { display: none; }
   .row.here, .tile[aria-selected="true"], .line[aria-selected="true"], .choice:has(:checked), .pills :checked + span { outline: 2px solid Highlight; outline-offset: -2px; }
   .swatch, .sign, .plate, .dot, .fires, .flame { forced-color-adjust: none; }
+  /* Windows would paint what is on and what is off in the same colour. */
+  input[type="checkbox"], input[type="checkbox"]::before, progress, progress::-webkit-progress-value { forced-color-adjust: none; }
+  input[type="checkbox"]:is(.switch, :not(.switch)) { background: Canvas; border-color: ButtonText; }
+  .switch::before { background: ButtonText; }
+  input[type="checkbox"]:is(.switch, :not(.switch)):is(:checked, :indeterminate) { background: Highlight; border-color: Highlight; }
+  .switch:checked::before, input[type="checkbox"]:not(.switch):indeterminate::before { background: HighlightText; }
+  input[type="checkbox"]:not(.switch):checked::before { color: HighlightText; }
+  progress { background: Canvas; border: 1px solid CanvasText; height: 6px; }
+  progress::-webkit-progress-value { background: Highlight; }
 }

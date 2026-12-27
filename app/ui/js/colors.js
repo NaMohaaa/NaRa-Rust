@@ -33,8 +33,8 @@ export function readable(hex, behind, isDark) {
   return toHex(color);
 }
 
-/** Dark or white letters, whichever can be read on it. */
-export const inkOn = (hex) => (luminance(parse(hex)) > 0.42 ? '#160A24' : '#FFFFFF');
+/** White letters as long as they have a contrast of 3 on it, otherwise dark ones. */
+export const inkOn = (hex) => (luminance(parse(hex)) > 0.3 ? '#160A24' : '#FFFFFF');
 
 /** The plate of an app without a picture: the same colour for the same name, everywhere. */
 export function plateColor(name) {

@@ -14,7 +14,7 @@ test('any colour can be read, in the dark and in the light', () => {
   for (const hex of [...PRESETS.map(([, color]) => color), '#000000', '#FFFFFF', '#0000FF', '#FFFF00', '#A855F7']) {
     assert.ok(contrast(luminance(parse(readable(hex, 0.018, true))), 0.018) >= 4.4, `${hex} in the dark`);
     assert.ok(contrast(luminance(parse(readable(hex, 0.93, false))), 0.93) >= 4.4, `${hex} in the light`);
-    assert.ok(contrast(luminance(parse(inkOn(hex))), luminance(parse(hex))) >= 2.2, `letters on ${hex}`);
+    assert.ok(contrast(luminance(parse(inkOn(hex))), luminance(parse(hex))) >= 3, `letters on ${hex}`);
   }
   assert.equal(toHex(parse('#a1b2c3')), '#A1B2C3');
   for (const wrong of [null, '', 'red', '#FFF', '#12345G', '#1234567']) assert.equal(isHex(wrong), false);

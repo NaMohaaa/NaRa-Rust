@@ -31,6 +31,9 @@ use std::path::Path;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, RunEvent};
 
+const NO_WEBVIEW: &str = "NaRa needs a part of Windows that is missing here: Microsoft Edge WebView2 Runtime.\n\n\
+    It is free. Get it from Microsoft, then start NaRa again:\nhttps://developer.microsoft.com/microsoft-edge/webview2";
+
 fn main() {
     never_ask_for_disks();
     let folder = env::current_dir().unwrap_or_default();
@@ -41,6 +44,12 @@ fn main() {
     }
     let place = Place::of_this_copy();
     log::init(&place.paths.logs());
+    // Windows 11 has it, and nearly every Windows 10. Without it there would only be an icon next to the clock.
+    if let Err(error) = tauri::webview_version() {
+        log::error(format_args!("There is no WebView2: {error}"));
+        show_error(NAME, NO_WEBVIEW);
+        return;
+    }
     if let Err(error) = run(place, options) {
         log::error(format_args!("NaRa could not start: {error}"));
         show_error(NAME, &format!("NaRa could not start.\n\n{error}"));

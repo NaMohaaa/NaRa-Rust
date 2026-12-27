@@ -869,6 +869,7 @@ fn only_nara_itself_is_left_out() {
 fn both_names_are_its_own() {
     use nara_core::own_name::is_program;
     assert!(is_program(r"C:\Programs\NaRa\NaRa.exe") && is_program("nexus.EXE"));
+    assert!(is_program(r"C:\Programs\NaRa Rust\NaRa Rust.exe") && is_program("nara-rust.exe"));
     assert!(!is_program("NEXUS.dll") && !is_program("NexusMods.exe") && !is_program(""));
 }
 

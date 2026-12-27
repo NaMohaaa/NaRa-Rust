@@ -5,6 +5,7 @@ pub mod categories;
 pub mod chars;
 pub mod diary;
 pub mod discovery;
+pub mod fire;
 pub mod language;
 pub mod launching;
 pub mod library;

@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 fancy-regex = "0.22.0"
 indexmap = { version = "2", features = ["serde"] }
+miniz_oxide = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11.3"

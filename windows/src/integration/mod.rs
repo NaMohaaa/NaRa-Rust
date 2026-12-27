@@ -2,6 +2,7 @@
 
 mod accent;
 mod balloon;
+mod desktop_flame;
 mod desktop_icons;
 mod desktop_tidy;
 mod load;
@@ -13,6 +14,7 @@ mod window;
 
 pub use accent::accent_color;
 pub use balloon::Balloons;
+pub use desktop_flame::{DesktopFlame, FlameEntry, FlameEvent, FlameSetup};
 pub use desktop_icons::{are_desktop_icons_visible, show_desktop_icons};
 pub use desktop_tidy::{DesktopShortcut, DesktopTidy, Tidied, find_archived};
 pub use load::{LoadMeter, Usage};

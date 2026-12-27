@@ -1971,6 +1971,7 @@ version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "indexmap 2.15.0",
+ "miniz_oxide 0.9.1",
  "serde",
  "serde_json",
  "sha2",

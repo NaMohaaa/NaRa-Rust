@@ -23,7 +23,7 @@ use nara_core::updates::{Feed, Monitor, UpdateService, Version};
 use nara_core::{Cancellation, lock, log};
 use nara_windows::discovery::{self, DiskProbe};
 use nara_windows::icons::IconService;
-use nara_windows::integration::{DesktopTidy, LoadMeter, Startup};
+use nara_windows::integration::{DesktopFlame, DesktopTidy, LoadMeter, Startup};
 use nara_windows::launching::Launcher;
 use nara_windows::store::WingetStore;
 use nara_windows::system::{Folder, clock_time, compare_names, own_language, system_folder};
@@ -142,7 +142,7 @@ pub struct Host {
     pub burning: uninstalling::Sessions,
     pub state: Mutex<State>,
     pub meter: Mutex<Option<LoadMeter>>,
-    pub fire: Mutex<Option<desktop_fire::DesktopFire>>,
+    pub fire: Mutex<Option<DesktopFlame>>,
     pub update_work: Mutex<Option<Arc<Cancellation>>>,
     pub is_installing_update: AtomicBool,
     watcher: Mutex<ChangeWatcher>,
@@ -438,7 +438,14 @@ impl Host {
         if before.sources != now.sources || before.extra_folders != now.extra_folders {
             self.beside(|host| scanning::rescan(host, false));
         }
-        if changed(|s| json!([s.flame_on_desktop, s.desktop_mode, s.animations])) {
+        if changed(|s| {
+            json!([
+                s.flame_on_desktop,
+                s.flame_follows_pc,
+                s.desktop_mode,
+                s.animations
+            ])
+        }) {
             desktop_fire::apply(self);
         }
         if before.update_check && !now.update_check {

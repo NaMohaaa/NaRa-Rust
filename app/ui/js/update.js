@@ -23,22 +23,41 @@ export function updateHint() {
 
 let working = null;
 
+function drawProgress({ text, share, isError, isOutdated, isInstalling }) {
+  const { dialog, status, bar, page } = working;
+  working.hasBegun = true;
+  say(status, text);
+  status.classList.toggle('problem', isError);
+  bar.hidden = isError;
+  if (share === null) bar.removeAttribute('value');
+  else bar.value = share;
+  if (isInstalling) dialog.set({ cancel: T('Hide') });
+  if (isError) {
+    page.hidden = false;
+    dialog.set({ confirm: isOutdated ? null : T('Try again'), cancel: T('Close') });
+  }
+}
+
 export async function showUpdate() {
-  const { found, canInstall } = state.update;
+  // One may be on its way since before this page was made, or behind "Hide".
+  const { found, canInstall, progress } = (await call('updates')) ?? state.update;
   if (!found) return;
   const status = h('p.quiet-text', { role: 'status' }, canInstall
     ? T('The download is {0}. NaRa then closes and opens again by itself. Your settings and favorites stay.', found.size)
     : T("This copy of NaRa wasn't installed by its setup, so it can't replace itself. Get the new version from the download page."));
   const bar = h('progress', { max: 1, hidden: true, 'aria-label': T('Download') });
   const page = h('button.link', { hidden: true, onclick: () => call('open_download_page') }, T('Get it from the download page instead'));
+  const work = () => {
+    working = { dialog, status, bar, page };
+    dialog.set({ confirm: null, cancel: T('Cancel') });
+  };
   const begin = () => {
     if (!canInstall) {
       call('open_download_page');
       return true;
     }
     page.hidden = true;
-    working = { dialog, status, bar, page };
-    dialog.set({ confirm: null, cancel: T('Cancel') });
+    work();
     call('update_now').then(() => {
       // Refused before it began, and a message says why.
       if (working?.dialog === dialog && !working.hasBegun) dialog.close(false);
@@ -61,25 +80,18 @@ export async function showUpdate() {
       working = null;
     },
   });
+  if (dialog && progress) {
+    work();
+    drawProgress(progress);
+  }
 }
 
 export function listenForUpdates() {
-  on('updating', ({ text, share, isError, isOutdated, isInstalling }) => {
-    if (!working) return;
-    const { dialog, status, bar, page } = working;
-    working.hasBegun = true;
-    say(status, text);
-    status.classList.toggle('problem', isError);
-    bar.hidden = isError;
-    if (share === null) bar.removeAttribute('value');
-    else bar.value = share;
-    if (isInstalling) dialog.set({ cancel: T('Hide') });
-    if (isError) {
-      page.hidden = false;
-      dialog.set({ confirm: isOutdated ? null : T('Try again'), cancel: T('Close') });
-    }
-  });
-  on('open-update', showUpdate);
+  return [on('updating', (progress) => {
+    if (working && progress) drawProgress(progress);
+    else working?.dialog.close(false);
+    if (!progress) working = null;
+  }), on('open-update', showUpdate)];
 }
 
 /** For the settings. */

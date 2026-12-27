@@ -38,6 +38,10 @@ pub struct Windows {
     /// Windows are made one after the other, never two of the same name.
     turn: Mutex<()>,
     is_main_open: AtomicBool,
+    /// It has been on the screen since it was made, so it can simply be shown again.
+    is_main_ready: AtomicBool,
+    /// Somebody asked for it while it was on its way, or on its way out.
+    is_main_wanted: AtomicBool,
     is_main_minimized: AtomicBool,
     is_quick_open: AtomicBool,
     /// The quick search was closed because another window came to the front. A click on the tray does that too.
@@ -102,8 +106,10 @@ pub fn show_main(host: &Arc<Host>) {
     host.beside(|host| {
         let _turn = lock(&host.windows.turn);
         match window(host, MAIN) {
-            // It is on its way, and shows itself.
-            Some(_) if !host.is_page_ready() => {}
+            // It is on its way, and shows itself. Or it is on its way out, and a new one is made after that.
+            Some(_) if !host.windows.is_main_ready.load(Ordering::Acquire) => {
+                host.windows.is_main_wanted.store(true, Ordering::Release);
+            }
             Some(window) => reveal_main(host, &window),
             None => {
                 if try_to("The window could not be made", make_main(host)).is_none() {
@@ -123,9 +129,7 @@ fn show(window: &WebviewWindow) {
 
 fn reveal_main(host: &Arc<Host>, window: &WebviewWindow) {
     let was_open = host.windows.is_main_open.swap(true, Ordering::AcqRel);
-    host.windows
-        .is_main_minimized
-        .store(false, Ordering::Release);
+    let was_small = host.windows.is_main_minimized.swap(false, Ordering::AcqRel);
     let Some(id) = number(window) else { return };
     let is_first = !was_open;
     show(window);
@@ -134,7 +138,7 @@ fn reveal_main(host: &Arc<Host>, window: &WebviewWindow) {
             native::bring_to_front(id);
         }
     });
-    if is_first {
+    if is_first || was_small {
         host.tell("visible", true);
         crate::flames::follow(host);
     }
@@ -296,7 +300,8 @@ pub fn main_is_ready(host: &Arc<Host>) {
         let Some(window) = window(host, MAIN) else {
             return;
         };
-        if host.windows.is_main_open.load(Ordering::Acquire) {
+        host.windows.is_main_wanted.store(false, Ordering::Release);
+        if host.windows.is_main_ready.swap(true, Ordering::AcqRel) {
             return;
         }
         let settings = host.settings.current();
@@ -340,7 +345,12 @@ fn on_main_event(host: &Arc<Host>, event: &WindowEvent) {
         WindowEvent::Destroyed => {
             BOTTOM.with_borrow_mut(|bottom| bottom.remove(MAIN));
             host.windows.is_main_open.store(false, Ordering::Release);
+            host.windows.is_main_ready.store(false, Ordering::Release);
             host.page_is_gone();
+            if host.windows.is_main_wanted.swap(false, Ordering::AcqRel) {
+                // Tauri still has it in its list while it tells of this.
+                host.later("make-main", Duration::from_millis(100), show_main);
+            }
         }
         WindowEvent::Resized(_) => {
             host.later("sized", Duration::from_millis(120), |host| {
@@ -419,6 +429,7 @@ pub fn hide_main(host: &Arc<Host>, is_closed: bool) {
 fn forget(host: &Host, label: &str) {
     if let Some(window) = window(host, label) {
         if label == MAIN {
+            host.windows.is_main_ready.store(false, Ordering::Release);
             host.page_is_gone();
         }
         try_to("Closing a page", window.destroy());

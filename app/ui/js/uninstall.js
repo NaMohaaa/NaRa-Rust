@@ -146,7 +146,7 @@ class Burning {
     this.timer = setInterval(() => {
       const now = (performance.now() - this.begun) / 1000;
       if (this.isFinishing) this.ash.finish(now);
-      if (!document.hidden || this.ash.isOver(now)) this.draw(now);
+      if ((!document.hidden && this.canvas.isConnected) || this.ash.isOver(now)) this.draw(now);
       if (this.ash.isOver(now) || (!this.canvas.isConnected && this.isFinishing)) this.stop();
     }, FRAME);
   }
@@ -175,6 +175,8 @@ class Burning {
 const burnings = new Map();
 let dialog = null;
 let shownId = null;
+/** The list in the step that is shown. */
+let picks = null;
 
 const burning = (id, side) => {
   if (!burnings.has(id)) burnings.set(id, new Burning(id, side));
@@ -183,6 +185,7 @@ const burning = (id, side) => {
 
 function pickList(part, update) {
   const picks = [];
+  const sizes = [];
   const lines = part.groups.map((group) => h('section', {},
     group.name && h('h3', { dir: 'auto' }, group.name),
     group.items.map((item) => {
@@ -193,12 +196,15 @@ function pickList(part, update) {
         if (item.isHome) for (const other of picks) if (other.group === group && other.item.follows) other.box.checked = box.checked;
         update();
       });
-      return h('label.pick', {}, box, h('span.two', {}, h('span.name', { dir: 'auto' }, item.label), h('span.path', { dir: 'ltr' }, item.place)),
-        item.size && h('span.used', { dir: 'auto' }, item.size));
+      const size = h('span.used', { dir: 'auto' }, item.size);
+      sizes.push(size);
+      return h('label.pick', {}, box, h('span.two', {}, h('span.name', { dir: 'auto' }, item.label), h('span.path', { dir: 'ltr' }, item.place)), size);
     }),
     group.notes.map((note) => h('p.quiet-text', { dir: 'auto' }, note))));
   const element = h('div.picks', {}, lines);
   element.ticks = () => picks.flatMap(({ box }, at) => (box.checked ? [at] : []));
+  /** The sizes come in while the user is choosing already, so nothing else changes with them. */
+  element.resize = (groups) => groups.flatMap((group) => group.items).forEach((item, at) => say(sizes[at], item.size ?? ''));
   return element;
 }
 
@@ -235,18 +241,31 @@ function drawPart(part, update) {
 export function showStep(step) {
   if (!step) {
     shownId = null;
+    picks = null;
     dialog?.close(false);
     dialog = null;
+    burnings.forEach((one) => one.stop());
     burnings.clear();
     return;
   }
-  let picks = null;
+  const isSame = shownId === step.id;
+  const isThere = dialog && !dialog.isOver;
+  if (isSame && isThere && picks) {
+    picks.resize(step.parts.find((part) => part.kind === 'picks').groups);
+    return;
+  }
+  picks = null;
+  let isAnswered = false;
   const answer = (confirm) => {
+    if (isAnswered) return false;
+    isAnswered = !step.stays;
     call('uninstall_answer', { answer: { step: step.id, confirm, ticks: picks?.ticks() ?? [] } });
-    // The next step replaces this one, or tells it to close.
+    // The next step replaces this one, or tells it to close. Until then there is nothing more to decide.
+    if (isAnswered) dialog.pause();
     return false;
   };
   const recount = () => {
+    if (isAnswered) return;
     const count = picks.ticks().length;
     dialog.set({ confirm: N(count, 'Remove {0} item', 'Remove {0} items'), isOff: count === 0 });
   };
@@ -266,9 +285,8 @@ export function showStep(step) {
     onConfirm: () => answer(true),
     onClose: () => answer(false),
   };
-  const isSame = shownId === step.id;
   shownId = step.id;
-  if (dialog && !dialog.isOver) {
+  if (isThere) {
     const scroll = dialog.element.querySelector('.content').scrollTop;
     dialog.set(wanted);
     if (isSame) dialog.element.querySelector('.content').scrollTop = scroll;

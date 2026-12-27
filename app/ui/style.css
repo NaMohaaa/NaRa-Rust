@@ -184,7 +184,6 @@ body.main { display: grid; grid-template: 52px minmax(0, 1fr) / 236px minmax(0, 
 .search input:focus { outline: none; }
 .search:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text), 0 4px 26px -6px color-mix(in srgb, var(--accent) 55%, transparent); }
 .captions { display: flex; align-self: start; justify-self: end; }
-[dir="rtl"] .captions { flex-direction: row; }
 .caption:is(button) { width: 46px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); }
 .caption:is(button) .glyph { font-size: 10px; }
 .caption:is(button):hover { background: var(--hover); scale: 1; }
@@ -458,8 +457,12 @@ body.main { display: grid; grid-template: 52px minmax(0, 1fr) / 236px minmax(0, 
   width: min(var(--width, 440px), calc(100vw - 40px)); max-height: calc(100vh - 60px); margin: auto; padding: 0; border: 0; border-radius: 18px; background: var(--popup); color: var(--ink);
   box-shadow: var(--shadow), inset 0 0 0 1px var(--stroke); overflow: visible;
 }
+.dialog:focus-visible { outline: none; }
 .dialog[open] { display: flex; flex-direction: column; animation: open .2s cubic-bezier(.2, .8, .2, 1); }
 @keyframes open { from { opacity: 0; scale: .96; } }
+/* Behind what the dialog says, in front of everything else. Until the dialog has its size the bar would be measured from it. */
+.over-bar { position: fixed; inset: 0 0 auto; z-index: -1; display: flex; justify-content: flex-end; height: 52px; animation: wait .21s step-end; }
+@keyframes wait { from { visibility: hidden; } }
 .dialog::backdrop { background: rgb(8 3 14 / .58); }
 .dialog h2 { padding: 22px 24px 0; font: 600 20px/27px var(--display); color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
 .content { display: grid; gap: 14px; padding: 14px 24px 4px; overflow: hidden auto; min-height: 0; overflow-wrap: anywhere; }

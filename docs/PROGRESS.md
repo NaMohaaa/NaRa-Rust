@@ -192,6 +192,14 @@ How it is made:
   collections, menus, dialogs, packs, quick search, and closing, enlarging, reopening and quitting. That found three faults, all fixed: enlarging the window hid it,
   quitting while NaRa is the desktop ended in a crash, and a choice made on one page went along to the next.
 
+- Four independent reviews then read the whole of it and found 28 more faults. The ones that mattered most: ticks in the list of leftovers jumped back while
+  the sizes came in, the setup of an update could end NaRa in the middle of an installation, "Look for … in Get apps" did not search, and nothing could be
+  clicked behind a dialog, not even the title bar. All are fixed and were tried again in the running window.
+- One fault came from the browser engine: an animation that runs while a dialog is open keeps the style of a page that is out of reach, and after the dialog
+  now and then nothing on the page could be clicked. `dialogs.js` makes the page ask for its style again whenever a dialog closes.
+- Everything that begins something the setup of an update would break off asks `Host::unless_updating` first, and the setup starts only when nothing is on
+  its way.
+
 New here, not in the C# version:
 
 - Home begins with the hearth: five flames, and in words how hard the PC works, if the living fire is on.

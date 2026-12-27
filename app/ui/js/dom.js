@@ -54,12 +54,21 @@ export function say(element, text) {
 }
 
 /**
- * Brings the children of a list in line with the items and keeps those that stay, with their focus and their pictures.
+ * Brings the children of a list in line with the items and keeps those that stay, with their focus and their pictures. When the one with
+ * the focus is gone, the one in its place gets it, so that the arrow keys go on from there.
  * `make` builds one and `update` fills it, also right after it was made.
  */
 export function keyed(parent, items, keyOf, make, update) {
   const old = new Map();
   for (const child of parent.children) old.set(child.dataset.key, child);
+  const focused = parent.contains(document.activeElement) ? document.activeElement : null;
+  const place = [...parent.children].findIndex((child) => child.contains(focused));
+  const wanted = new Set(items.map(keyOf));
+  for (const [key, element] of old) {
+    if (wanted.has(key)) continue;
+    element.remove();
+    old.delete(key);
+  }
   let at = parent.firstElementChild;
   items.forEach((item, index) => {
     const key = keyOf(item, index);
@@ -77,7 +86,9 @@ export function keyed(parent, items, keyOf, make, update) {
       parent.insertBefore(element, at);
     }
   });
-  old.forEach((element) => element.remove());
+  // An element that is moved loses the focus.
+  if (!focused || document.activeElement === focused) return;
+  (focused.isConnected ? focused : parent.children[Math.min(place, parent.children.length - 1)])?.focus({ preventScroll: true });
 }
 
 /** Runs once things have calmed down. */

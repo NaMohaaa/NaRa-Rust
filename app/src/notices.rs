@@ -77,6 +77,12 @@ impl Host {
         self.post(kind, text, Some((button, Box::new(work))));
     }
 
+    /// In the window that is just opening. It keeps the message until its page is there.
+    pub fn announce(self: &Arc<Self>, kind: Kind, text: &str) {
+        let action = None;
+        self.tell("notice", Notice { kind, text, action });
+    }
+
     /// While the window is closed only errors reach the user. The rest is not worth a disturbance.
     fn post(self: &Arc<Self>, kind: Kind, text: &str, action: Option<(&str, Work)>) {
         if windows::is_main_visible(self) {

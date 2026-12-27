@@ -13,7 +13,10 @@ export const isMenuOpen = () => open.length > 0;
 
 export function closeMenus(from = 0) {
   const closed = open.splice(from);
-  closed.forEach(({ element }) => element.remove());
+  closed.forEach(({ element }) => {
+    clearTimeout(element.timer);
+    element.remove();
+  });
   if (from === 0 && closed.length) {
     removeEventListener('pointerdown', outside, true);
     removeEventListener('blur', leave);
@@ -70,6 +73,7 @@ function build(entries, level) {
       entry.inside && glyph(isArabic() ? '\uE76B' : '\uE76C', '.more'),
     );
     const enter = () => {
+      if (open[level]?.element !== element) return;
       closeMenus(level + 1);
       if (entry.inside) show(entry.inside, item, level + 1);
     };
@@ -135,7 +139,7 @@ export function show(entries, where, level = 0) {
   if (!wanted.length) return;
   const element = build(wanted, level);
   // On top of an open dialog, which would cover it otherwise.
-  (document.querySelector('dialog[open]') ?? document.body).append(element);
+  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(element);
   if (level === 0) {
     addEventListener('pointerdown', outside, true);
     addEventListener('wheel', outside, true);

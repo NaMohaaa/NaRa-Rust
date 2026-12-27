@@ -7,7 +7,7 @@ import { installQuestion, itemIcon } from './items.js';
 import { emptyPage } from './library.js';
 import { colorChoice, glyphChoice } from './look.js';
 import { showAt, show as showMenu } from './menu.js';
-import { navigate, state, watch } from './state.js';
+import { navigate, setQuery, state, watch } from './state.js';
 import { N, T } from './text.js';
 
 const MOST_APPS = 200;
@@ -142,7 +142,8 @@ export function createPacks() {
     if (!isMine) pack.id = '';
     const saved = await editPack(pack, id ? T('Edit pack') : T('New pack'));
     if (!saved) return;
-    if (state.query) navigate('packs');
+    // The search would hide it.
+    setQuery('');
     await draw();
     [...mine.children].find((card) => card.dataset.key === saved)?.querySelector('.buttons button:not([hidden])')?.focus();
   }
@@ -335,6 +336,7 @@ export async function openPack(path) {
   }
   if (!(await dialog.done)) return;
   await call('pack_save', { draft: { ...pack, id: '' } });
+  setQuery('');
   navigate('packs');
   notice({ kind: 'success', text: T('{0} was added.', pack.name) });
 }

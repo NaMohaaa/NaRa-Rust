@@ -35,6 +35,8 @@ pub struct Step {
     is_confirm_first: bool,
     /// Something is happening right now.
     is_working: bool,
+    /// The dialog stays after an answer and takes the next one. Otherwise the first counts, and what comes after it is too late.
+    stays: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -135,6 +137,8 @@ pub struct Sessions {
 struct State {
     is_open: bool,
     last: u64,
+    /// The last step that was answered.
+    answered: u64,
     step: Option<Step>,
     answer: Option<Answer>,
 }
@@ -148,6 +152,11 @@ impl Sessions {
             .is_some_and(|step| step.is_working)
     }
 
+    /// Also while a question is asked, or the report is read.
+    pub fn is_open(&self) -> bool {
+        lock(&self.state).is_open
+    }
+
     pub fn current(&self) -> Option<Step> {
         lock(&self.state).step.clone()
     }
@@ -155,11 +164,13 @@ impl Sessions {
     /// Only an answer to the step that is shown counts.
     pub fn answer(&self, answer: Answer) {
         let mut state = lock(&self.state);
+        let was_answered = state.answered == answer.step;
         if state
             .step
             .as_ref()
-            .is_some_and(|step| step.id == answer.step)
+            .is_some_and(|step| step.id == answer.step && (step.stays || !was_answered))
         {
+            state.answered = answer.step;
             state.answer = Some(answer);
             self.answered.notify_all();
         }
@@ -322,12 +333,10 @@ impl Session<'_> {
 /// Begins, unless one is on its way already. Then the page shows that one.
 pub fn start(host: &Arc<Host>, ids: &[String], is_burning: bool) {
     // An installation and an uninstallation at once get into each other's way, and the setup of an update ends NaRa.
-    if host
-        .is_installing_update
-        .load(std::sync::atomic::Ordering::Acquire)
-        || !host.burning.begin()
-    {
-        return host.tell("uninstall", host.burning.current());
+    match host.unless_updating(|| host.burning.begin()) {
+        Some(true) => {}
+        Some(false) => return host.tell("uninstall", host.burning.current()),
+        None => return host.tell("open-update", ()),
     }
     let ids = ids.to_vec();
     host.beside(move |host| {
@@ -414,6 +423,11 @@ mod tests {
         assert!(sessions.wait(Some(Duration::from_millis(1))).is_none());
         sessions.answer(answer(second));
         assert_eq!(sessions.wait(None).unwrap().ticks, [2]);
+        sessions.answer(answer(second));
+        assert!(
+            sessions.wait(Some(Duration::from_millis(1))).is_none(),
+            "it has been answered"
+        );
         assert!(
             sessions.change(first, |_| ()).is_none(),
             "that dialog is gone"

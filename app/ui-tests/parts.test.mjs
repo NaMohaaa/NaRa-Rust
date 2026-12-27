@@ -5,7 +5,7 @@ import test from 'node:test';
 import { Ash } from '../ui/js/ash.js';
 import { inkOn, isHex, letterOf, luminance, parse, plateColor, PRESETS, readable, toHex } from '../ui/js/colors.js';
 import { Film, levelOf, Mood, NORMAL, Painter } from '../ui/js/fire.js';
-import { keyName, next } from '../ui/js/keys.js';
+import { keyName, latin, next } from '../ui/js/keys.js';
 import { ordered } from '../ui/js/order.js';
 
 const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
@@ -69,6 +69,13 @@ test('the shortcut goes by the place of a key, not by what it types', () => {
 });
 
 const film = await Film.read(new Uint8Array(readFileSync(join(import.meta.dirname, '../ui/nara.fire'))));
+
+test('Ctrl+F works with an Arabic keyboard, and where the letters are at other places', () => {
+  assert.equal(latin({ code: 'KeyF', key: 'ب' }), 'f');
+  assert.equal(latin({ code: 'KeyF', key: 'F' }), 'f');
+  assert.equal(latin({ code: 'KeyY', key: 'f' }), 'f');
+  assert.equal(latin({ code: 'Comma', key: 'و' }), 'و');
+});
 
 test('the fire burns, higher when it is wild, and does not repeat a picture', () => {
   const painter = new Painter(film, 64, false);

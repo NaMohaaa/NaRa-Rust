@@ -20,7 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
     SetTimer, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOWPLACEMENT, WINDOWPOS,
     WINEVENT_OUTOFCONTEXT, WM_ENDSESSION, WM_NCDESTROY, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
-    WM_WINDOWPOSCHANGING, WS_EX_TOPMOST,
+    WM_WINDOWPOSCHANGING, WPF_RESTORETOMAXIMIZED, WS_EX_TOPMOST,
 };
 use windows::core::HSTRING;
 
@@ -89,7 +89,8 @@ fn size(r: RECT) -> Bounds {
     (r.left, r.top, r.right - r.left, r.bottom - r.top)
 }
 
-/// Where the window is, or would be if it were not maximised, and whether it is maximised.
+/// Where the window is, or would be if it were not maximised, and whether it is maximised. A minimised one is as
+/// it will be when it comes back.
 pub fn bounds(window: isize) -> Option<(Bounds, bool)> {
     let window = handle(window);
     let mut placement = WINDOWPLACEMENT {
@@ -111,7 +112,11 @@ pub fn bounds(window: isize) -> Option<(Bounds, bool)> {
     // Counted from the corner of the area that the taskbar leaves free, not from that of the monitor.
     let (dx, dy) = free_corner(window);
     let (x, y, width, height) = size(placement.rcNormalPosition);
-    Some(((x + dx, y + dy, width, height), is_maximized))
+    let comes_back_maximized = placement.flags.contains(WPF_RESTORETOMAXIMIZED);
+    Some((
+        (x + dx, y + dy, width, height),
+        is_maximized || comes_back_maximized,
+    ))
 }
 
 fn free_corner(window: HWND) -> (i32, i32) {
@@ -437,12 +442,13 @@ mod tests {
     use std::rc::Rc;
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, GetWindowLongW, SC_MINIMIZE, SendMessageW, WINDOW_EX_STYLE,
-        WM_ENDSESSION, WM_SYSCOMMAND, WS_OVERLAPPEDWINDOW,
+        CreateWindowExW, DestroyWindow, GetWindowLongW, SC_MINIMIZE, SW_MAXIMIZE, SW_MINIMIZE,
+        SendMessageW, ShowWindow, WINDOW_EX_STYLE, WM_ENDSESSION, WM_SYSCOMMAND,
+        WS_OVERLAPPEDWINDOW,
     };
     use windows::core::w;
 
-    /// A window that is never shown.
+    /// A window that is hardly ever shown.
     struct Hidden(HWND);
 
     impl Hidden {
@@ -489,6 +495,15 @@ mod tests {
         let window = Hidden::new();
         set_bounds(window.id(), (120, 90, 900, 640));
         assert_eq!(bounds(window.id()), Some(((120, 90, 900, 640), false)));
+        for (command, is_maximized) in [
+            (SW_MINIMIZE, false),
+            (SW_MAXIMIZE, true),
+            (SW_MINIMIZE, true),
+        ] {
+            // SAFETY: a window of this test.
+            let _ = unsafe { ShowWindow(window.0, command) };
+            assert_eq!(bounds(window.id()).unwrap().1, is_maximized, "{command:?}");
+        }
     }
 
     #[test]

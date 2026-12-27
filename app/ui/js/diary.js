@@ -17,6 +17,8 @@ const TOPICS = [['all', 'All'], ['added', 'Added'], ['updated', 'Updated'], ['re
 export function createDiary() {
   let [span, topic] = ['any', 'all'];
   let isOpen = false;
+  /** Only the answer to the last question counts. */
+  let asked = 0;
 
   /** A row of which one is chosen. */
   function pills(label, all, value, work) {
@@ -66,8 +68,9 @@ export function createDiary() {
   async function draw() {
     if (!isOpen) return;
     const text = state.query;
+    const number = ++asked;
     const page = await call('diary', { topicName: topic, spanName: span, text });
-    if (!page || !isOpen || state.query !== text) return;
+    if (!page || !isOpen || number !== asked) return;
     say(count, page.count);
     count.hidden = !page.days.length;
     say(since, page.since);

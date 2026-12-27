@@ -35,6 +35,12 @@ export function next(boxes, at, key, isMirrored = false) {
 
 const MOVES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
 
+/** Whether it is on the page, as far as the list decides that. */
+const isIn = (container) => (element) => {
+  const hidden = element.closest('[hidden]');
+  return !hidden || hidden === container || !container.contains(hidden);
+};
+
 /** Lets the arrows move between everything in `container` that `selector` finds. */
 export function walk(container, selector, onMove) {
   const all = () => [...container.querySelectorAll(selector)];
@@ -47,7 +53,7 @@ export function walk(container, selector, onMove) {
   });
   container.addEventListener('keydown', (event) => {
     if (!MOVES.includes(event.key) || event.altKey || !event.target.matches(selector)) return;
-    const elements = all();
+    const elements = all().filter(isIn(container));
     const at = elements.indexOf(event.target);
     const to = elements[next(elements.map((element) => element.getBoundingClientRect()), at, event.key, isArabic())];
     event.preventDefault();
@@ -60,10 +66,16 @@ export function walk(container, selector, onMove) {
   });
 }
 
-/** After the list has changed: exactly one of them can be reached with Tab. */
-export function keepStop(container, selector) {
-  const elements = [...container.querySelectorAll(selector)];
-  if (elements.length && !elements.some((element) => element.tabIndex === 0)) elements[0].tabIndex = 0;
+/** After the list has changed: one of them can be reached with Tab, `first` if none could be. */
+export function keepStop(container, selector, first) {
+  const elements = [...container.querySelectorAll(selector)].filter(isIn(container));
+  if (elements.length && !elements.some((element) => element.tabIndex === 0)) (elements.find((one) => one === first) ?? elements[0]).tabIndex = 0;
+}
+
+/** The Latin letter of a key. With an Arabic keyboard the key of F gives another one, and still means Ctrl+F. */
+export function latin({ code, key }) {
+  const letter = key.toLowerCase();
+  return /^[a-z]$/.test(letter) || !/^Key[A-Z]$/.test(code) ? letter : code.slice(3).toLowerCase();
 }
 
 /** The names of keys, the way the Rust side reads them. */

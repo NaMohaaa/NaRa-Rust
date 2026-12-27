@@ -100,12 +100,13 @@ export function navigate(page, { isBack = false, query = '' } = {}) {
   if (!exists(page)) page = 'home';
   if (page !== state.page) {
     if (!isBack) state.history.push(state.page);
-    // The same words mean something else on another page, so they do not come along.
-    if (OWN_PAGES.includes(page) || OWN_PAGES.includes(state.page) || page === 'settings') state.query = query;
+    // The results would hide the page that was asked for, and the same words mean something else on some.
+    state.query = query;
     state.page = page;
     tell('page');
+  } else if (query) {
+    setQuery(query);
   }
-  if (query !== state.query && query) setQuery(query);
   remember();
 }
 

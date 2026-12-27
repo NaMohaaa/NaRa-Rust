@@ -167,7 +167,7 @@ fn listen(host: &Arc<Host>, window: isize) {
             windows::remember_place(&host);
             host.save();
             if is_only_us {
-                host.quit();
+                host.quit(false);
             }
         }
     });

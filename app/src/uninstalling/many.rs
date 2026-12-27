@@ -294,6 +294,7 @@ fn uninstall_all(session: &Session, works: &mut [Work], is_burning: bool) {
         confirm: Some(session.text("Next app")),
         cancel: Some(session.text("Stop")),
         is_working: true,
+        stays: true,
         ..Step::default()
     });
     // Known before anything starts: one of them may take another along.

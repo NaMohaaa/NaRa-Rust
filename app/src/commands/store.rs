@@ -185,6 +185,11 @@ commands! {
         offers.map(|offer| host.offer_item(offer)).filter(|item| !item.is_gone).collect()
     }
 
+    /// How those that were found by searching are now. Each with its id and its name.
+    fn store_items(host, items: Vec<(String, String)>) -> Vec<Item> {
+        items.iter().map(|(id, name)| host.store_item(id, name)).collect()
+    }
+
     /// `None`: there was no answer.
     fn store_search(host, text: String) -> Option<Vec<Item>> {
         match host.store.search(&store::for_winget(&text)) {
@@ -231,14 +236,19 @@ commands! {
 
     /// Only what was shown, and with the terms that were shown. Should there be others by then, the installation stops and says so.
     fn store_install(host, ids: Vec<String>, collect: Option<String>) {
-        let mut added = Vec::new();
-        for id in ids {
-            if let Some(details) = host.shop.details(&id).filter(|_| store_page(&id).is_none()) {
-                let name = store::find(&id).map_or(details.name, |offer| offer.name.to_owned());
-                host.queue.add(&id, &name, details.terms);
-                added.push(id);
+        // The setup of the update is going to close NaRa, and an installation with it.
+        let added = host.unless_updating(|| {
+            let mut added = Vec::new();
+            for id in ids {
+                if let Some(details) = host.shop.details(&id).filter(|_| store_page(&id).is_none()) {
+                    let name = store::find(&id).map_or(details.name, |offer| offer.name.to_owned());
+                    host.queue.add(&id, &name, details.terms);
+                    added.push(id);
+                }
             }
-        }
+            added
+        });
+        let Some(added) = added else { return host.tell("open-update", ()) };
         if let Some(pack) = collect.and_then(|id| super::packs::find(host, &id)) && !added.is_empty() {
             host.shop.collect_afterwards(pack, added);
         }

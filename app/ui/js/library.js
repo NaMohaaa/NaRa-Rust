@@ -6,7 +6,7 @@ import { calmly, glyph, h, keyed, put, say } from './dom.js';
 import { mayDrag, wasDragged } from './drag.js';
 import { light, pcMood, shine } from './fire.js';
 import { appIcon, marked, refreshIcon, tint } from './icons.js';
-import { keepStop, walk } from './keys.js';
+import { keepStop, latin, walk } from './keys.js';
 import { show as showMenu, showAt } from './menu.js';
 import { appsOf, change, navigate, rowOf, setQuery, shows, state, watch, welcome } from './state.js';
 import { N, T } from './text.js';
@@ -288,7 +288,7 @@ export function createLibrary() {
       if (event.key === 'Enter') launch(id, event.ctrlKey);
       else if (event.key === 'F2') editApp(id);
       else if (event.key === ' ' && list === grid) pick(tile, { ctrlKey: true });
-      else if (event.key === 'a' && event.ctrlKey && list === grid) select(tiles().map((one) => one.dataset.id));
+      else if (latin(event) === 'a' && event.ctrlKey && list === grid) select(tiles().map((one) => one.dataset.id));
       else if (event.key === 'Escape' && list === grid && selected.size) select([]);
       else if (event.key === 'Escape' && state.query) clearSearch();
       else return;
@@ -345,9 +345,9 @@ export function createLibrary() {
 
     const showsApps = !isHome || shows('home:apps');
     heading.hidden = !isHome || !showsApps || !apps.length;
-    // On Home the tools belong to the grid below.
-    if (isHome) heading.after(head);
-    else element.prepend(head);
+    // On Home the tools belong to the grid below. Only when it is not there yet: moving it takes the focus away.
+    if (isHome && heading.nextElementSibling !== head) heading.after(head);
+    else if (!isHome && element.firstElementChild !== head) element.prepend(head);
     title.hidden = isHome;
     count.hidden = isHome;
     head.classList.toggle('beside-heading', isHome);

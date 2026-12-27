@@ -1,6 +1,6 @@
 // The quick search: a box over everything else, for opening an app with a few keys.
 
-import { call, on } from './bridge.js';
+import { call, hear, on } from './bridge.js';
 import { calmly, glyph, h, keyed, say } from './dom.js';
 import { light, setVisible } from './fire.js';
 import { appIcon, marked, refreshIcon, tint } from './icons.js';
@@ -121,6 +121,7 @@ async function start() {
   addEventListener('contextmenu', (event) => event.preventDefault());
   addEventListener('blur', () => setVisible(false));
   addEventListener('focus', () => setVisible(true));
+  hear();
   on('summon', summon);
   on('library', later);
   on('settings', async () => take((await call('quick_boot'))[1]));

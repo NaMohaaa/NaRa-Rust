@@ -1,6 +1,6 @@
 //! Holds the parts of NaRa together, and says what follows from what. The pages only draw: whatever has to outlive the window is here.
 
-use crate::notices::Notices;
+use crate::notices::{Kind, Notices};
 use crate::options::Options;
 use crate::schedule::Schedule;
 use crate::shop::Shop;
@@ -90,6 +90,8 @@ impl Place {
 pub struct State {
     index: Option<Arc<Index>>,
     names: Option<Arc<Names>>,
+    /// Grows with every change of the library. What was made from an older one is not kept.
+    changes: u64,
     /// How often the icon of an app was made anew.
     pub generations: HashMap<String, u32>,
     launches: HashMap<String, Instant>,
@@ -145,6 +147,8 @@ pub struct Host {
     pub fire: Mutex<Option<DesktopFlame>>,
     pub update_work: Mutex<Option<Arc<Cancellation>>>,
     pub is_installing_update: AtomicBool,
+    /// What the dialog of the update says, for a page that is made meanwhile.
+    pub updating: Mutex<Option<crate::commands::updates::Progress>>,
     watcher: Mutex<ChangeWatcher>,
     is_quitting: AtomicBool,
     starts_again: AtomicBool,
@@ -234,6 +238,7 @@ impl Host {
                 fire: Mutex::default(),
                 update_work: Mutex::default(),
                 is_installing_update: AtomicBool::new(false),
+                updating: Mutex::default(),
                 watcher: Mutex::new(watcher),
                 is_quitting: AtomicBool::new(false),
                 starts_again: AtomicBool::new(false),
@@ -373,17 +378,24 @@ impl Host {
 
     /// When the user wants it: while apps are being installed, only after a question. Windows and the setup do not wait for one.
     pub fn ask_to_quit(self: &Arc<Self>, starts_again: bool) {
-        self.starts_again.store(starts_again, Ordering::Release);
         if self.queue.is_busy() || self.burning.is_busy() {
             windows::show_main(self);
             // Apps that go first: what is half installed is worse than what is still there.
-            self.tell("ask-to-quit", self.queue.is_busy());
+            self.tell("ask-to-quit", (self.queue.is_busy(), starts_again));
         } else {
-            self.quit();
+            self.quit(starts_again);
         }
     }
 
-    pub fn quit(&self) {
+    /// Begins something that the setup of an update would break off, unless one is about to close NaRa.
+    pub fn unless_updating<T>(&self, begin: impl FnOnce() -> T) -> Option<T> {
+        let _guard = lock(&self.update_work);
+        (!self.is_installing_update.load(Ordering::Acquire)).then(begin)
+    }
+
+    pub fn quit(&self, starts_again: bool) {
+        // Before the question whether it is on its way already: the setup of an update must not find NaRa opened again.
+        self.starts_again.store(starts_again, Ordering::Release);
         if self.is_quitting.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -447,6 +459,7 @@ impl Host {
             ])
         }) {
             desktop_fire::apply(self);
+            crate::flames::follow(self);
         }
         if before.update_check && !now.update_check {
             self.monitor.forget();
@@ -463,6 +476,7 @@ impl Host {
             let mut state = lock(&self.state);
             state.index = None;
             state.names = None;
+            state.changes += 1;
         }
         self.tell("library", ());
         self.later("tray", Duration::from_millis(250), tray::refresh);
@@ -506,10 +520,10 @@ impl Host {
         if self.updates.has_newer_setup() {
             let text =
                 "The update didn't finish. This is still version {0}, with everything as it was.";
-            self.fail(self.language.fill(text, &values));
+            self.announce(Kind::Error, &self.language.fill(text, &values));
         } else {
             let text = "NaRa was updated to version {0}.";
-            self.succeed(self.language.fill(text, &values));
+            self.announce(Kind::Success, &self.language.fill(text, &values));
         }
     }
 
@@ -523,7 +537,15 @@ impl Host {
             if !state.is_page_ready {
                 // Pages ask for these anyway when they come.
                 let is_news = [
-                    "library", "settings", "packs", "diary", "job", "update", "load",
+                    "library",
+                    "settings",
+                    "packs",
+                    "diary",
+                    "job",
+                    "update",
+                    "load",
+                    "uninstall",
+                    "updating",
                 ];
                 if !is_news.contains(&event) {
                     state.pending.push((event, what));
@@ -562,10 +584,6 @@ impl Host {
         drop(lock(&self.meter).take());
     }
 
-    pub fn is_page_ready(&self) -> bool {
-        lock(&self.state).is_page_ready
-    }
-
     // ---- Apps --------------------------------------------------------------------------------
 
     fn with_ingredients<T>(&self, make: impl FnOnce(&view::Ingredients) -> T) -> T {
@@ -590,20 +608,34 @@ impl Host {
     }
 
     pub fn index(&self) -> Arc<Index> {
-        if let Some(index) = &lock(&self.state).index {
-            return Arc::clone(index);
-        }
+        let before = {
+            let state = lock(&self.state);
+            if let Some(index) = &state.index {
+                return Arc::clone(index);
+            }
+            state.changes
+        };
         let index = Arc::new(Index::new(self.with_ingredients(view::documents)));
-        lock(&self.state).index = Some(Arc::clone(&index));
+        let mut state = lock(&self.state);
+        if state.changes == before {
+            state.index = Some(Arc::clone(&index));
+        }
         index
     }
 
     pub fn names(&self) -> Arc<Names> {
-        if let Some(names) = &lock(&self.state).names {
-            return Arc::clone(names);
-        }
+        let before = {
+            let state = lock(&self.state);
+            if let Some(names) = &state.names {
+                return Arc::clone(names);
+            }
+            state.changes
+        };
         let names = Arc::new(Names::of(&self.catalog.current()));
-        lock(&self.state).names = Some(Arc::clone(&names));
+        let mut state = lock(&self.state);
+        if state.changes == before {
+            state.names = Some(Arc::clone(&names));
+        }
         names
     }
 

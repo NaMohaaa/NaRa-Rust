@@ -5,7 +5,7 @@ import { call } from './bridge.js';
 import { readable } from './colors.js';
 import { open, tick } from './dialogs.js';
 import { glyph, h, keyed, put, say } from './dom.js';
-import { walk } from './keys.js';
+import { keepStop, walk } from './keys.js';
 import { showAt } from './menu.js';
 import { change, navigate, partOf, ROWS, setQuery, shows, state, watch } from './state.js';
 import { T } from './text.js';
@@ -96,7 +96,7 @@ export function createSidebar() {
     draws(collections, groups('collection', library.collections));
     draws(categories, groups('category', library.categories));
     fill(settings, { page: 'settings', name: T('Settings'), sign: '\uE713', count: 0 });
-    if (!scroller.querySelector('.row[tabindex="0"]')) (scroller.querySelector('.here') ?? scroller.querySelector('.row'))?.setAttribute('tabindex', '0');
+    keepStop(scroller, '.row', scroller.querySelector('.here'));
     ring.hidden = !library.isScanning;
     say(status, library.status);
     status.parentElement.title = library.status;

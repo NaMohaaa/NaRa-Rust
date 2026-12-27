@@ -28,6 +28,9 @@ const MUCH_USED: f64 = 8.0;
 pub struct Card {
     pub id: String,
     pub name: String,
+    /// What Windows calls it, when the user has given it another name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub original: Option<String>,
     /// "Blackmagic Design · Creative": the line under a name in lists.
     pub about: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -274,6 +277,7 @@ pub fn show(from: &Ingredients, generations: &HashMap<String, u32>) -> Shown {
         Card {
             id: app.id().into(),
             name: app.name().into(),
+            original: (app.name() != app.entry.name).then(|| app.entry.name.clone()),
             about: maker.map_or_else(
                 || category.to_owned(),
                 |maker| language.fill("{0} · {1}", &[Value::Text(maker), Value::Text(category)]),

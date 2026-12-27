@@ -1,10 +1,11 @@
 // The main window.
 
-import { call, on } from './bridge.js';
+import { call, hear, on as listenTo } from './bridge.js';
 import { createDiary } from './diary.js';
-import { isDialogOpen, notice, noticePlace, question } from './dialogs.js';
+import { isDialogOpen, notice, noticePlace, question, setBar } from './dialogs.js';
 import { glyph, h, put } from './dom.js';
 import { feel, light, setVisible } from './fire.js';
+import { latin } from './keys.js';
 import { createLibrary } from './library.js';
 import { isMenuOpen } from './menu.js';
 import { createPacks, openPack } from './packs.js';
@@ -15,7 +16,7 @@ import { createStore } from './store.js';
 import { setTexts, T } from './text.js';
 import { dress, names } from './theme.js';
 import { createUninstall, showStep } from './uninstall.js';
-import { listenForUpdates } from './update.js';
+import { listenForUpdates, showUpdate } from './update.js';
 
 const MAKERS = { settings: createSettings, store: createStore, packs: createPacks, diary: createDiary, uninstall: createUninstall };
 const made = new Map();
@@ -47,7 +48,7 @@ function drawPage() {
   stage.scrollTo(0, 0);
   // Begins its way in again, also when only the list in it has changed.
   page.element.getAnimations().forEach((one) => one.cancel());
-  if (!document.documentElement.hasAttribute('data-calm')) {
+  if (!isDialogOpen() && !document.documentElement.hasAttribute('data-calm')) {
     page.element.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
   page.show();
@@ -106,19 +107,31 @@ function focusSearch() {
 
 // ---- The window --------------------------------------------------------------------------------
 
-function makeTitleBar() {
+function makeCaptions() {
   const frame = (sign, words, action, extra = '') => h(`button.caption${extra}`, { tabIndex: -1, title: words, 'aria-label': words, onclick: () => call('frame', { action }) }, glyph(sign));
   // The words that Windows itself uses for them are not known here, so the signs have to do for the eye, and these for the ear.
-  const maximize = frame('\uE922', T('Maximize'), 'maximize');
-  const bar = h('header.titlebar', {},
+  const isLarge = 'maximized' in document.documentElement.dataset;
+  return h('div.captions', {}, frame('\uE921', T('Minimize'), 'minimize', '.minimize'),
+    frame(isLarge ? '\uE923' : '\uE922', T('Maximize'), 'maximize', '.maximize'), frame('\uE8BB', T('Close'), 'close', '.close'));
+}
+
+/** The one behind a dialog is only for the mouse, and leaves the keyboard in the dialog. */
+const makeOverBar = () => holds(h('div.over-bar', { 'aria-hidden': 'true' }, makeCaptions()), true);
+
+function makeTitleBar() {
+  return holds(h('header.titlebar', {},
     h('div.brand', {}, light(h('canvas.flame')), h('span.word', { dir: 'ltr' }, 'NaRa')),
     h('div.search-room', {}, search.element),
-    h('div.captions', { dir: 'ltr' }, frame('\uE921', T('Minimize'), 'minimize', '.minimize'), maximize, frame('\uE8BB', T('Close'), 'close', '.close')));
+    makeCaptions()));
+}
+
+/** The window hangs on it. */
+function holds(bar, keepsFocus = false) {
   let isDouble = 0;
   bar.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || event.target.closest('button, input, .search')) return;
     event.preventDefault();
-    document.activeElement?.blur?.();
+    if (!keepsFocus) document.activeElement?.blur?.();
     if (event.timeStamp - isDouble < 400) {
       isDouble = 0;
       call('frame', { action: 'maximize' });
@@ -127,11 +140,6 @@ function makeTitleBar() {
       call('frame', { action: 'drag' });
     }
   });
-  on('maximized', (isMaximized) => {
-    put(maximize, glyph(isMaximized ? '\uE923' : '\uE922'));
-    document.documentElement.toggleAttribute('data-maximized', isMaximized);
-  });
-  on('focused', (isFocused) => document.documentElement.toggleAttribute('data-idle', !isFocused));
   return bar;
 }
 
@@ -139,9 +147,8 @@ const isTyping = (element) => element?.matches?.('input:not([type=checkbox]):not
 
 function keys(event) {
   if (isDialogOpen() || isMenuOpen() || 'recording' in document.body.dataset) return;
-  const key = event.key.toLowerCase();
   const isCtrl = event.ctrlKey && !event.altKey;
-  if (isCtrl && ['f', 'k', 'l'].includes(key)) focusSearch();
+  if (isCtrl && ['f', 'k', 'l'].includes(latin(event))) focusSearch();
   else if (isCtrl && event.code === 'Comma') navigate('settings');
   else if (event.key === 'F5') call('rescan');
   else if (event.altKey && event.key === 'ArrowLeft') goBack();
@@ -155,15 +162,24 @@ function keys(event) {
   event.preventDefault();
 }
 
-async function askToQuit(isInstalling) {
+let isAsking = false;
+
+async function askToQuit([isInstalling, startsAgain]) {
+  if (isAsking) return;
+  isAsking = true;
   const text = isInstalling
     ? T('NaRa is still installing apps. If it quits now, the one it is working on may stay incomplete, and the ones after it are not installed.')
     : T('NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.');
   const cancel = isInstalling ? T('Keep installing') : T('Keep uninstalling');
-  if (await question(T('Quit NaRa now?'), text, T('Quit NaRa'), { cancel, isSafe: true })) call('quit_anyway');
+  // In front of the dialog of what is being uninstalled, which is there as long as that takes.
+  if (await question(T('Quit NaRa now?'), text, T('Quit NaRa'), { cancel, isSafe: true, isOnTop: true })) call('quit_anyway', { startsAgain });
+  isAsking = false;
 }
 
+/** Before anything is asked for, so that nothing is lost in between. What comes too early waits, see `hear`. */
 function listen() {
+  const waits = [];
+  const on = (name, work) => waits.push(listenTo(name, work));
   on('library', refreshLibrary);
   on('settings', takeSettings);
   on('update', (update) => {
@@ -192,9 +208,17 @@ function listen() {
     setQuery('');
     if (!isDialogOpen() && OWN_PAGES.includes(state.page)) navigate('home');
   });
+  on('maximized', (isMaximized) => {
+    document.documentElement.toggleAttribute('data-maximized', isMaximized);
+    document.querySelectorAll('.caption.maximize').forEach((one) => put(one, glyph(isMaximized ? '\uE923' : '\uE922')));
+  });
+  on('focused', (isFocused) => document.documentElement.toggleAttribute('data-idle', !isFocused));
   on('drag', (isOver) => document.body.toggleAttribute('data-receiving', isOver));
-  listenForUpdates();
+  waits.push(...listenForUpdates());
+  return Promise.all(waits);
+}
 
+function follow() {
   watch('page', drawPage);
   watch('query', () => {
     drawSearch();
@@ -214,12 +238,13 @@ function listen() {
 /** What came while there was no page to hear it. */
 function catchUp(missed) {
   const works = {
-    go: (page) => navigate(page), 'open-pack': openPack, notice, 'ask-to-quit': askToQuit, 'open-update': () => tell('open-update'),
+    go: (page) => navigate(page), 'open-pack': openPack, notice, 'ask-to-quit': askToQuit, 'open-update': showUpdate,
   };
   for (const [name, news] of missed) works[name]?.(news);
 }
 
 async function start() {
+  await listen();
   const boot = await call('boot');
   if (!boot) return;
   setTexts(boot.texts ? JSON.parse(boot.texts) : null);
@@ -236,12 +261,15 @@ async function start() {
   stage = h('main.stage', { tabIndex: -1 });
   bars = h('div.bars');
   search = makeSearch();
+  setBar(makeOverBar);
   const receive = h('div.receive', { 'aria-hidden': 'true' }, glyph('\uE710', '.big'), h('p', {}, T('Add to NaRa')));
   document.body.append(makeTitleBar(), createSidebar(), h('div.content-room', {}, stage, bars), noticePlace(), receive);
   checkPage();
   drawPage();
-  listen();
+  follow();
   if (boot.uninstall) showStep(boot.uninstall);
+  else if (boot.update.progress) showUpdate();
+  hear();
 
   addEventListener('keydown', keys);
   // The button for "back" on many mice.

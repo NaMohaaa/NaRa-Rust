@@ -98,7 +98,20 @@ function scroll() {
   });
 }
 
-function end(isDropped) {
+/** The click that belongs to a drag comes right after the button is let go. */
+function waitForClick(isHeld) {
+  hasJustDragged = true;
+  const names = ['pointerup', 'pointercancel', 'pointerdown'];
+  const over = (event) => {
+    names.forEach((name) => removeEventListener(name, over, true));
+    if (event?.type === 'pointerdown') hasJustDragged = false;
+    else setTimeout(() => (hasJustDragged = false));
+  };
+  if (isHeld) names.forEach((name) => addEventListener(name, over, true));
+  else over();
+}
+
+function end(isDropped, isHeld = false) {
   removeEventListener('pointermove', move);
   removeEventListener('pointerup', drop);
   removeEventListener('pointercancel', cancel);
@@ -106,8 +119,7 @@ function end(isDropped) {
   const one = drag;
   drag = null;
   if (!one?.hasBegun) return;
-  hasJustDragged = true;
-  setTimeout(() => (hasJustDragged = false));
+  waitForClick(isHeld);
   one.ghost.remove();
   one.target?.classList.remove('taking');
   document.body.classList.remove('dragging');
@@ -123,7 +135,7 @@ function escape(event) {
   if (event.key !== 'Escape' || !drag?.hasBegun) return;
   event.preventDefault();
   event.stopPropagation();
-  end(false);
+  end(false, true);
 }
 
 /**

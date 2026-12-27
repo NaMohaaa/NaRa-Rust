@@ -392,7 +392,7 @@ commands! {
     fn quit(host) { host.ask_to_quit(false); }
 
     /// After the question whether apps may stay half installed.
-    fn quit_anyway(host) { host.quit(); }
+    fn quit_anyway(host, starts_again: bool) { host.quit(starts_again); }
 
     fn restart(host) { host.ask_to_quit(true); }
 

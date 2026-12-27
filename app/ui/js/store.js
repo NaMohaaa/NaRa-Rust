@@ -23,6 +23,8 @@ export function createStore() {
   let shelf = null;
   let results = null;
   let searched = '';
+  /** What WinGet is looking for right now. */
+  let asking = '';
   let working = 0;
 
   const slow = h('p.quiet-text', { role: 'status', hidden: true }, T('Windows is getting the list of apps. The first time this can take a minute or two.'));
@@ -117,7 +119,17 @@ export function createStore() {
 
   async function look() {
     shelf = (await call('store_shelf')) ?? shelf;
+    if (results?.length) {
+      const now = await call('store_items', { items: results.map(({ id, name }) => [id, name]) });
+      now?.forEach(renew);
+    }
     draw();
+  }
+
+  /** What was found by searching goes on living: it is downloaded, installed or gone. */
+  function renew(item) {
+    const key = item.id.toLowerCase();
+    results = results?.map((one) => (one.id.toLowerCase() === key ? { ...one, ...item } : one)) ?? null;
   }
 
   const search = calmly(async () => {
@@ -130,7 +142,9 @@ export function createStore() {
     [results, searched] = [known.length ? known : null, ''];
     draw();
     if (['Missing', 'Outdated', 'Blocked'].includes(shelf?.state)) return;
+    asking = text;
     const found = await busy(() => call('store_search', { text }));
+    if (asking === text) asking = '';
     if (!isStill()) return;
     const ids = new Set(known.map((item) => item.id.toLowerCase()));
     const rest = (found ?? []).filter((item) => !ids.has(item.id.toLowerCase()));
@@ -152,14 +166,22 @@ export function createStore() {
   }
 
   async function show() {
+    // Another page may have sent the user here to look for something.
+    if (searched !== state.query.trim()) {
+      [results, searched] = [null, ''];
+      query();
+    }
     await look();
     if (!shelf?.state || shelf.state === 'Offline') await busy(() => call('store_connect'));
     else if (!shelf.isFresh) await busy(() => call('store_refresh', { more: (results ?? []).map((item) => item.id) }));
     await look();
+    // Without a connection there was no answer.
+    if (state.page === 'store' && ![searched, asking].includes(state.query.trim())) query();
   }
 
   /** News of a job: the card has heard of it already. A new one may have to go up to the others. */
   watch('job', (item) => {
+    renew(item);
     if (state.page !== 'store') return;
     if (!canTick(item)) ticked.delete(item.id);
     drawBar();

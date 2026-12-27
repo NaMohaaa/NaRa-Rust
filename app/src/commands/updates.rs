@@ -20,6 +20,8 @@ pub struct Shown {
     is_checking: bool,
     can_install: bool,
     found: Option<Found>,
+    /// While one is on its way.
+    progress: Option<Progress>,
 }
 
 #[derive(Serialize)]
@@ -32,7 +34,7 @@ pub struct Found {
 /// How far the update is, for the dialog.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Progress {
+pub struct Progress {
     text: String,
     /// From 0 to 1. `None`: it takes as long as it takes.
     share: Option<f64>,
@@ -53,8 +55,11 @@ pub fn shown(host: &Host) -> Shown {
             notes: update.notes.clone(),
             size: megabytes(host, update.size),
         }),
+        progress: lock(&host.updating).clone(),
     }
 }
+
+const BUSY: &str = "NaRa is still installing apps. Update it when they are done.";
 
 fn megabytes(host: &Host, size: u64) -> String {
     let megabytes = ((size + (1 << 19)) >> 20).max(1);
@@ -63,24 +68,31 @@ fn megabytes(host: &Host, size: u64) -> String {
 }
 
 fn say(host: &Host, text: String, share: Option<f64>, is_installing: bool) {
-    let (is_error, is_outdated) = (false, false);
-    host.tell(
-        "updating",
-        Progress {
-            text,
-            share,
-            is_error,
-            is_outdated,
-            is_installing,
-        },
-    );
+    let progress = Progress {
+        text,
+        share,
+        is_error: false,
+        is_outdated: false,
+        is_installing,
+    };
+    *lock(&host.updating) = Some(progress.clone());
+    host.tell("updating", progress);
 }
 
-fn install(
-    host: &Arc<Host>,
-    update: &Update,
-    cancellation: &Cancellation,
-) -> Result<(), UpdateError> {
+/// Why there is no new version now.
+enum Stop {
+    /// Apps are on their way in or out, and the setup would end them in the middle.
+    Busy,
+    Error(UpdateError),
+}
+
+impl From<UpdateError> for Stop {
+    fn from(error: UpdateError) -> Self {
+        Self::Error(error)
+    }
+}
+
+fn install(host: &Arc<Host>, update: &Update, cancellation: &Cancellation) -> Result<(), Stop> {
     let language = host.language;
     let text = host.say("Downloading {0}…", &megabytes(host, update.size));
     say(host, text.clone(), Some(0.0), false);
@@ -95,9 +107,16 @@ fn install(
     host.updates.download(update, &progress, cancellation)?;
     let setup = host.updates.open_setup(update, &real_path, cancellation)?;
     if cancellation.is_cancelled() {
-        return Err(UpdateError::Cancelled);
+        return Err(UpdateError::Cancelled.into());
     }
-    host.is_installing_update.store(true, Ordering::Release);
+    {
+        // Much can have begun while it was downloading. From here on nothing does, see `unless_updating`.
+        let _guard = lock(&host.update_work);
+        if host.queue.is_busy() || host.burning.is_open() {
+            return Err(Stop::Busy);
+        }
+        host.is_installing_update.store(true, Ordering::Release);
+    }
     let text = "Installing. NaRa closes in a moment and opens again by itself.";
     say(host, language.text(text).to_owned(), None, true);
     let ended = run_setup(&setup, &own_folder())?;
@@ -111,7 +130,7 @@ fn install(
     log::warn(format_args!(
         "The setup ended with {ended} and NaRa is still running"
     ));
-    Err(UpdateError::NotStarted)
+    Err(UpdateError::NotStarted.into())
 }
 
 fn show_error(host: &Arc<Host>, error: UpdateError, was_installing: bool, is_closed: bool) {
@@ -153,8 +172,7 @@ commands! {
         let Some(update) = host.monitor.found().filter(|_| host.can_update()) else { return };
         // The setup would end them in the middle.
         if host.queue.is_busy() || host.burning.is_busy() {
-            let text = "NaRa is still installing apps. Update it when they are done.";
-            return host.inform(host.language.text(text).to_owned());
+            return host.inform(host.language.text(BUSY).to_owned());
         }
         let cancellation = Arc::new(Cancellation::default());
         {
@@ -166,10 +184,16 @@ commands! {
         }
         let result = install(host, &update, &cancellation);
         *lock(&host.update_work) = None;
+        *lock(&host.updating) = None;
         let was_installing = host.is_installing_update.swap(false, Ordering::AcqRel);
         match result {
-            Ok(()) | Err(UpdateError::Cancelled) => {}
-            Err(error) => {
+            Ok(()) | Err(Stop::Error(UpdateError::Cancelled)) => {}
+            Err(Stop::Busy) => {
+                log::info("The update waits until no app is on its way");
+                host.tell("updating", ());
+                host.inform(host.language.text(BUSY).to_owned());
+            }
+            Err(Stop::Error(error)) => {
                 log::warn(format_args!("Updating: {error:?}"));
                 show_error(host, error, was_installing, cancellation.is_cancelled());
             }

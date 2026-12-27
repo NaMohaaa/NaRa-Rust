@@ -132,6 +132,7 @@ fn run(place: Place, options: Options) -> tauri::Result<()> {
             store::store_refresh,
             store::store_set_up,
             store::store_on_shelf,
+            store::store_items,
             store::store_search,
             store::store_details,
             store::store_install,
@@ -188,6 +189,8 @@ fn run(place: Place, options: Options) -> tauri::Result<()> {
             windows::let_go();
             if let Some(host) = app.try_state::<Arc<Host>>() {
                 host.save();
+                // The new copy would find this one still there, and leave.
+                tauri_plugin_single_instance::destroy(app);
                 host.start_again_if_asked();
             }
         }
@@ -204,7 +207,7 @@ fn on_second_start(app: &AppHandle, arguments: Vec<String>, folder: String) {
     let options = Options::parse(arguments.into_iter().skip(1), Path::new(&folder));
     if options.quit {
         // The setup asks for this, and does not wait for an answer to a question.
-        return host.quit();
+        return host.quit(false);
     }
     if options.rescan {
         host.beside(|host| scanning::rescan(host, true));

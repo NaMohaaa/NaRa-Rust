@@ -658,7 +658,11 @@ function Test-Packs {
     Save-Screen 'pack-2-kept'
     foreach ($attempt in 1, 2) {
         Invoke-Element 'Install Friday night'
-        [void](Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 60)
+        Save-Screen "pack-3-asking-$attempt"
+        # WinGet has needed 45 to more than 80 seconds here for what takes one on a PC in use.
+        $start = Get-Date
+        [void](Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 180)
+        'note  the question took {0:n0} s' -f ((Get-Date) - $start).TotalSeconds
         Save-Screen "pack-3-ask-$attempt"
         Invoke-Element 'Install'
         if (Test-Text '*All installed*' 180) { break }

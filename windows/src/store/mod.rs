@@ -219,7 +219,13 @@ impl WingetStore {
                 let Ok(connection) = self.connect(&Cancellation::default()) else {
                     break;
                 };
-                match question(&connection) {
+                let start = Instant::now();
+                let answer = question(&connection);
+                if start.elapsed().as_secs() >= 5 {
+                    let seconds = start.elapsed().as_secs();
+                    log::info(format_args!("WinGet took {seconds} s to answer"));
+                }
+                match answer {
                     Ok(answer) => return Ok(answer),
                     Err(error) => {
                         log::warn(format_args!("WinGet: {error}"));

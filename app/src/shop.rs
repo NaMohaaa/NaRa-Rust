@@ -13,7 +13,7 @@ use nara_core::store::{
 use nara_core::{lock, log};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 const REFRESH_AFTER: Duration = Duration::from_mins(1);
@@ -28,6 +28,9 @@ struct Known {
     /// Those that WinGet has recognised as installed. From then on it is believed as well when it says that one is gone.
     confirmed: HashSet<String>,
     refreshed: Option<Instant>,
+    /// When the question of that answer was asked, and when something was last installed: an answer from before that is no longer true.
+    began: Option<Instant>,
+    outdated: Option<Instant>,
     /// What the user has seen of an app before saying yes.
     details: HashMap<String, StoreDetails>,
     /// What was fetched since NaRa started, in this order.
@@ -83,6 +86,14 @@ fn is_own_work(state: &JobState) -> bool {
     )
 }
 
+impl Known {
+    fn is_fresh(&self) -> bool {
+        self.refreshed
+            .is_some_and(|when| when.elapsed() < REFRESH_AFTER)
+            && self.began >= self.outdated
+    }
+}
+
 impl Shop {
     pub fn state(&self) -> Option<StoreState> {
         lock(&self.known).state
@@ -116,12 +127,20 @@ impl Shop {
     }
 
     pub fn is_fresh(&self) -> bool {
-        let refreshed = lock(&self.known).refreshed;
-        refreshed.is_some_and(|when| when.elapsed() < REFRESH_AFTER)
+        lock(&self.known).is_fresh()
+    }
+
+    /// Whether the last answer still counts and was also about these.
+    fn is_fresh_about<'a>(&self, mut ids: impl Iterator<Item = &'a str>) -> bool {
+        let known = lock(&self.known);
+        known.is_fresh()
+            && ids.all(|id| store_page(id).is_some() || known.asked.contains(&lower(id)))
     }
 
     pub fn is_outdated(&self) {
-        lock(&self.known).refreshed = None;
+        let mut known = lock(&self.known);
+        known.refreshed = None;
+        known.outdated = Some(Instant::now());
     }
 
     pub fn keep_details(&self, details: &StoreDetails) {
@@ -175,7 +194,24 @@ impl Host {
 
     /// Asks what is installed: of the shelf, of what was fetched, of all packs, and of these.
     pub fn ask_store(&self, more: &[String]) -> Result<(), StoreError> {
-        let _turn = lock(&self.shop.asking);
+        let turn = lock(&self.shop.asking);
+        self.ask_store_now(more, &turn)
+    }
+
+    /// The same, unless somebody has just got the answer, perhaps while this waited for its turn. WinGet can take most of a minute.
+    pub fn ask_store_once(&self, about: &[PackApp]) -> Result<(), StoreError> {
+        let turn = lock(&self.shop.asking);
+        if self
+            .shop
+            .is_fresh_about(about.iter().map(|app| app.store_id.as_str()))
+        {
+            return Ok(());
+        }
+        self.ask_store_now(&[], &turn)
+    }
+
+    fn ask_store_now(&self, more: &[String], _turn: &MutexGuard<'_, ()>) -> Result<(), StoreError> {
+        let began = Instant::now();
         let shelf = store::SHELF.iter().flat_map(|section| section.offers);
         let packs = self.packs.data();
         let ready = nara_core::packs::templates::create(self.language);
@@ -196,6 +232,7 @@ impl Host {
             }
             known.asked.extend(seen);
             known.refreshed = Some(Instant::now());
+            known.began = Some(began);
         }
         self.shop.learn(&found);
         Ok(())
@@ -344,6 +381,32 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_counts_only_for_what_was_asked_and_until_something_is_installed() {
+        let shop = Shop::default();
+        let answer = |began| {
+            let mut known = lock(&shop.known);
+            known.asked.insert("maker.app".to_owned());
+            known.refreshed = Some(Instant::now());
+            known.began = Some(began);
+        };
+        assert!(!shop.is_fresh_about(["Maker.App"].into_iter()));
+        let before = Instant::now();
+        answer(before);
+        assert!(shop.is_fresh_about(["Maker.App"].into_iter()));
+        assert!(!shop.is_fresh_about(["Maker.App", "Maker.Other"].into_iter()));
+
+        std::thread::sleep(Duration::from_millis(2));
+        shop.is_outdated();
+        assert!(!shop.is_fresh());
+        // This one was on its way while something was installed.
+        answer(before);
+        assert!(!shop.is_fresh());
+        std::thread::sleep(Duration::from_millis(2));
+        answer(Instant::now());
+        assert!(shop.is_fresh());
+    }
 
     #[test]
     fn what_nara_installs_is_its_own_work_from_the_moment_the_setup_runs() {

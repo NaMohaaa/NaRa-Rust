@@ -201,7 +201,7 @@ commands! {
 
     /// Asks WinGet what is installed. False: no answer.
     fn packs_ask(host, force: bool) -> bool {
-        (!force && host.shop.is_fresh()) || host.ask_store(&[]).is_ok()
+        if force { host.ask_store(&[]) } else { host.ask_store_once(&[]) }.is_ok()
     }
 
     fn pack(host, id: String) -> Option<Draft> { find(host, &id).map(Draft::from) }
@@ -275,9 +275,10 @@ commands! {
 
     /// What a pack would bring to this PC, for the question before anything is installed.
     fn pack_missing(host, id: String) -> Missing {
-        let answered = host.ask_store(&[]).is_ok();
+        let pack = find(host, &id);
+        let answered = host.ask_store_once(pack.as_ref().map_or(&[], |pack| &pack.apps)).is_ok();
         let mut missing = Missing { answered, direct: Vec::new(), store: Vec::new() };
-        let Some(pack) = find(host, &id).filter(|_| answered) else { return missing };
+        let Some(pack) = pack.filter(|_| answered) else { return missing };
         for app in &pack.apps {
             if !host.is_pack_app_installed(app) && !host.is_on_its_way(&app.store_id) {
                 let item = host.store_item(&app.store_id, &app.name);

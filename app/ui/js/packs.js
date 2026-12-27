@@ -25,6 +25,9 @@ export function createPacks() {
   const readySection = h('section', {}, h('h2', {}, T('Ready-made')), ready);
   const nothing = h('div');
   const ring = h('span.ring', { hidden: true, role: 'status', 'aria-label': T('One moment') });
+  let working = 0;
+  // Those whose "Install" was pressed. WinGet can take most of a minute to say what is missing.
+  const asking = new Set();
   const element = h('div.page.packs-page', {},
     h('header.head', {}, h('div.names', {}, h('h1', { tabIndex: -1 }, T('Packs')), ring), h('div.tools', {},
       h('button', { onclick: openFile }, T('Open a pack file')), h('button.accent', { onclick: () => edit(null) }, glyph('\uE710'), T('New pack')))),
@@ -62,7 +65,7 @@ export function createPacks() {
     parts.apps.title = pack.names;
     const isComplete = pack.installed === pack.count;
     const count = N(pack.count, '{0} app', '{0} apps');
-    const caption = pack.isBusy ? T('{0} · {1}', count, T('Installing…'))
+    const caption = asking.has(pack.id) ? T('One moment') : pack.isBusy ? T('{0} · {1}', count, T('Installing…'))
       : isComplete ? T('{0} · {1}', count, T('All installed'))
         : pack.installed === null ? count : T('{0} of {1} installed', pack.installed, pack.count);
     say(parts.caption, caption);
@@ -109,16 +112,25 @@ export function createPacks() {
   }
 
   async function ask(force) {
-    ring.hidden = false;
-    await call('packs_ask', { force });
-    ring.hidden = true;
+    await busy(call('packs_ask', { force }));
     draw();
   }
 
-  async function installPack(pack) {
+  async function busy(work) {
+    working++;
     ring.hidden = false;
-    const missing = await call('pack_missing', { id: pack.id });
-    ring.hidden = true;
+    const answer = await work;
+    if (--working === 0) ring.hidden = true;
+    return answer;
+  }
+
+  async function installPack(pack) {
+    if (asking.has(pack.id)) return;
+    asking.add(pack.id);
+    draw();
+    const missing = await busy(call('pack_missing', { id: pack.id }));
+    asking.delete(pack.id);
+    draw();
     if (!missing) return;
     if (!missing.answered) {
       notice({

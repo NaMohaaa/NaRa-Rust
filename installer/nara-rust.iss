@@ -82,7 +82,7 @@ Root: HKCU; Subkey: "Software\Classes\.narapack"; ValueType: string; ValueData: 
 Root: HKCU; Subkey: "Software\Classes\.narapack\OpenWithProgids"; ValueType: string; ValueName: "NaRaRust.Pack"; ValueData: ""
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}\previous-version"
+Type: filesandordirs; Name: "{app}\nara-rust-previous"
 
 [Run]
 Filename: "{app}\{#Program}"; Description: "{cm:OpenNow}"; Flags: nowait postinstall skipifsilent
@@ -91,10 +91,11 @@ Filename: "{app}\{#Program}"; Parameters: "--updated"; Flags: nowait; Check: IsU
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   PackKey = 'Software\Classes\NaRaRust.Pack';
   PackExtensionKey = 'Software\Classes\.narapack';
   List = 'nara-files.txt';
-  Aside = 'previous-version\';
+  Aside = 'nara-rust-previous\';
 
 var
   Folder: String;            { of the program, with a backslash at the end }
@@ -164,7 +165,7 @@ begin
   for I := 0 to Last do
     if IsOurs(OldFiles[I]) and (Result or (I < Last)) then
       if not MoveOne(Folder + Aside + OldFiles[I], Folder + OldFiles[I]) then Result := False;
-  if Result then RemoveDir(Folder + 'previous-version');
+  if Result then RemoveDir(Folder + 'nara-rust-previous');
 end;
 
 function SetOldVersionAside(): Boolean;
@@ -193,7 +194,7 @@ begin
   DeleteFile(Folder + Aside + List);
   for I := 0 to GetArrayLength(OldFiles) - 1 do
     if IsOurs(OldFiles[I]) then DeleteFile(Folder + Aside + OldFiles[I]);
-  RemoveDir(Folder + 'previous-version');
+  RemoveDir(Folder + 'nara-rust-previous');
 end;
 
 { A program that runs cannot be opened for writing. Unlike a list of processes, this needs no other program. }
@@ -211,16 +212,16 @@ begin
   end;
 end;
 
-{ Asks it to quit, which saves the settings, and waits up to ten seconds for it. }
+{ Asks it to quit, which saves the settings, and waits up to half a minute for it. }
 function StopNaRa(): Boolean;
 var
   Code, I: Integer;
   Exe: String;
 begin
   Exe := ExpandConstant('{app}\{#Program}');
-  if IsRunning(Exe) then Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if IsRunning(Exe) then Exec(Exe, '--quit', '', SW_HIDE, ewNoWait, Code);
   I := 0;
-  while IsRunning(Exe) and (I < 40) do
+  while IsRunning(Exe) and (I < 120) do
   begin
     Sleep(250);
     I := I + 1;
@@ -264,8 +265,8 @@ var
 begin
   if IsDone then Exit;
   if IsAside then BringOldVersionBack();
-  { NaRa sees by itself that it is still the old version, and says so. }
-  if IsUpdate() and IsStopped and FileExists(Folder + '{#Program}') then
+  { NaRa sees by itself that it is still the old version, and says so. Also when it took too long: by now it may have quit after all. }
+  if IsUpdate() and (Folder <> '') and FileExists(Folder + '{#Program}') then
     Exec(Folder + '{#Program}', '--updated', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
@@ -300,10 +301,13 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Data: String;
+  I: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, '{#Name}');
+    { Or a "no" from the Task Manager would still count for the next installation. }
+    RegDeleteValue(HKEY_CURRENT_USER, ApprovedKey, '{#Name}');
     ForgetPacks();
   end;
   if CurUninstallStep <> usPostUninstall then Exit;
@@ -311,7 +315,12 @@ begin
   if not HasData(Data) then Exit;
   { What can be fetched or made again goes in any case. }
   DelTree(Data + '\updates', True, True, True);
-  DelTree(Data + '\WebView', True, True, True);
+  { The browser part of Windows ends a moment after NaRa and holds on to its files until then. }
+  for I := 1 to 40 do
+  begin
+    if DelTree(Data + '\WebView', True, True, True) or not DirExists(Data + '\WebView') then Break;
+    Sleep(250);
+  end;
   if UninstallSilent() then Exit;
   if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then DelTree(Data, True, True, True);
 end;

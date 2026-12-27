@@ -16,9 +16,9 @@ export function createUninstall() {
   const ticked = new Set();
   const list = h('div.items');
   const nothing = h('div');
-  const uninstall = h('button', { onclick: () => call('uninstall', { ids: [...ticked], burn: false }) });
+  const uninstall = h('button', { onclick: () => uninstallApps([...ticked], false) });
   const burnWords = h('span');
-  const burn = h('button.accent', { onclick: () => call('uninstall', { ids: [...ticked], burn: true }) }, glyph('\uECAD'), burnWords);
+  const burn = h('button.accent', { onclick: () => uninstallApps([...ticked], true) }, glyph('\uECAD'), burnWords);
   const bar = h('div.bar', { hidden: true }, uninstall, burn, h('button.quiet', { onclick: () => (ticked.clear(), draw()) }, T('Clear')));
   const count = h('span.count', { role: 'status' });
   const element = h('div.page.uninstall', {},
@@ -91,6 +91,29 @@ export function createUninstall() {
   };
 }
 
+/** What the apps look like. Soon they are gone from the library, and their pictures with them. */
+const kept = new Map();
+const looks = (id) => kept.get(id) ?? app(id);
+
+async function pictureOf(one) {
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.src = one ? sourceOf(one) : '';
+  await image.decode();
+  return image;
+}
+
+export function uninstallApps(ids, burn) {
+  for (const id of ids) {
+    const one = app(id);
+    if (!one) continue;
+    const picture = burn ? pictureOf(one) : null;
+    picture?.catch(() => {}); // it is asked again when it burns
+    kept.set(id, { ...one, picture });
+  }
+  call('uninstall', { ids, burn });
+}
+
 // ---- The icons that burn -----------------------------------------------------------------------
 
 const MOST_POINTS = 128;
@@ -107,14 +130,10 @@ class Burning {
   async prepare(id, side) {
     const canvas = new OffscreenCanvas(side, side);
     const brush = canvas.getContext('2d', { willReadFrequently: true });
-    const known = app(id);
+    const known = looks(id);
     const name = known?.name ?? '';
     try {
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.src = known ? sourceOf(known) : '';
-      await image.decode();
-      brush.drawImage(image, 0, 0, side, side);
+      brush.drawImage(await (known?.picture ?? pictureOf(known)), 0, 0, side, side);
     } catch {
       // An app without a picture is shown as its first letter, so that is what burns.
       brush.fillStyle = plateColor(name);
@@ -219,7 +238,7 @@ function drawPart(part, update) {
     }
     case 'progress': return h('div.progress', {}, h('p', { role: 'status', dir: 'auto' }, part.text), h('progress', { max: part.all, value: part.done, 'aria-hidden': 'true' }));
     case 'apps': return h('div.lines.app-rows', {}, part.rows.map((row, at) => {
-      const known = app(row.id);
+      const known = looks(row.id);
       return h('div.line-row', { class: at === part.now ? 'now' : '' }, known && appIcon(known, 28),
         h('span.name', { dir: 'auto' }, row.name), h('span.quiet-text', { dir: 'auto' }, row.state));
     }));
@@ -246,6 +265,7 @@ export function showStep(step) {
     dialog = null;
     burnings.forEach((one) => one.stop());
     burnings.clear();
+    kept.clear();
     return;
   }
   const isSame = shownId === step.id;

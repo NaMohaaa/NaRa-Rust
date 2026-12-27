@@ -509,6 +509,7 @@
     "Startup": "بدء التشغيل",
     "Startup and tray": "بدء التشغيل والأيقونة بجانب الساعة",
     "Stays off while animation effects are off in Windows.": "تبقى متوقفة ما دامت تأثيرات الحركة متوقفة في Windows.",
+    "Windows no longer lists it, but its program is still there": "لم يعد Windows يعرضه، لكن برنامجه ما زال موجودًا",
     "Still installed: its uninstaller was cancelled or didn't finish": "ما زال مثبتًا: أُلغي برنامج إلغاء التثبيت أو لم يكتمل",
     "Still there": "لم تُزل",
     "Still there: {0}": "ما زال موجودًا: {0}",

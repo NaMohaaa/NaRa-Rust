@@ -1,6 +1,6 @@
 use super::{Update, UpdateError, Version, notes};
-use crate::log;
 use crate::pattern::Pattern;
+use crate::{chars, log};
 use serde_json::Value;
 use url::Url;
 
@@ -11,6 +11,8 @@ pub const LARGEST_SETUP: u64 = 500 * 1024 * 1024;
 pub struct Feed {
     /// On GitHub: "NaMohaaa/NEXUS".
     pub repository: &'static str,
+    /// How the names of its setups start, up to the version. The first is the one to look for, the others are earlier ones.
+    pub setups: &'static [&'static str],
 }
 
 impl Feed {
@@ -47,7 +49,7 @@ impl Feed {
     }
 
     fn setup_of(&self, release: &Value, tag: &str, version: Version) -> Option<Update> {
-        let file_name = file_name_of(version);
+        let file_name = format!("{}{version}.exe", self.setups.first()?);
         // Known in advance, so an answer can only confirm it and never point somewhere else.
         let repository = self.repository;
         let address =
@@ -71,15 +73,17 @@ impl Feed {
             sha256,
         })
     }
-}
 
-/// A release also carries the same file as NEXUS-Setup-….exe, for whoever still has NEXUS.
-fn file_name_of(version: Version) -> String {
-    format!("NaRa-Setup-{version}.exe")
-}
+    pub fn version_of_file(&self, file_name: &str) -> Option<Version> {
+        let end = chars::ends_ignoring_case(file_name, ".exe").then(|| file_name.len() - 4)?;
+        let start = self.start_of_setup(file_name)?;
+        Version::parse(file_name.get(start.len()..end)?)
+    }
 
-pub fn version_of_file(file_name: &str) -> Option<Version> {
-    Version::parse(SETUP_NAME.group(file_name)?)
+    pub(super) fn start_of_setup(&self, file_name: &str) -> Option<&'static str> {
+        let mut starts = self.setups.iter().copied();
+        starts.find(|start| chars::starts_ignoring_case(file_name, start))
+    }
 }
 
 /// GitHub hands downloads over to its storage. Nobody else may take part in that.
@@ -102,7 +106,6 @@ fn text<'a>(parent: &'a Value, name: &str) -> Option<&'a str> {
 }
 
 static DIGEST: Pattern = Pattern::case_sensitive(&[r"^sha256:([0-9a-fA-F]{64})\z"]);
-static SETUP_NAME: Pattern = Pattern::new(&[r"^(?:NaRa|NEXUS)-Setup-(.+)\.exe\z"]);
 
 #[cfg(test)]
 mod tests {
@@ -110,7 +113,7 @@ mod tests {
 
     #[test]
     fn all_patterns_compile() {
-        assert!(DIGEST.compiles() && SETUP_NAME.compiles());
+        assert!(DIGEST.compiles());
     }
 
     #[test]
@@ -141,10 +144,19 @@ mod tests {
 
     #[test]
     fn versions_of_files() {
-        let version = |name| version_of_file(name).map(|v| v.to_string());
+        let feed = Feed {
+            repository: "NaMohaaa/NEXUS",
+            setups: &["NaRa-Setup-", "NEXUS-Setup-"],
+        };
+        let version = |name| feed.version_of_file(name).map(|v| v.to_string());
         assert_eq!(version("NaRa-Setup-1.2.0.exe"), Some("1.2.0".into()));
         assert_eq!(version("nexus-setup-1.2.0.EXE"), Some("1.2.0".into()));
-        for other in ["NaRa-Setup-1.2.0.exe.part", "NaRa-Setup-x.exe", "a.exe"] {
+        for other in [
+            "NaRa-Setup-1.2.0.exe.part",
+            "NaRa-Setup-x.exe",
+            "NaRa-Rust-Setup-1.2.0.exe",
+            "a.exe",
+        ] {
             assert_eq!(version(other), None, "{other}");
         }
     }

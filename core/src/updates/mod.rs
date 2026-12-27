@@ -8,7 +8,7 @@ mod service;
 mod version;
 mod web;
 
-pub use feed::{Feed, LARGEST_SETUP, version_of_file};
+pub use feed::{Feed, LARGEST_SETUP};
 pub use monitor::{FIRST_LOOK, LOOK_EVERY, Monitor, Source};
 pub use notes::to_text as notes_to_text;
 pub use service::{Setup, UpdateService};

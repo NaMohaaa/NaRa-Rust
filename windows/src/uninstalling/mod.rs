@@ -262,9 +262,10 @@ impl Uninstaller {
             .collect();
 
         self.recycle(plan, chosen, &mut fates, owner, is_attended);
-        let has_folder_stayed = chosen.iter().zip(&fates).any(|(item, fate)| {
-            item.kind == LeftoverKind::InstallFolder && matches!(fate, Some(Fate::Stays(_)))
-        });
+        let has_folder_stayed = chosen
+            .iter()
+            .zip(&fates)
+            .any(|(item, fate)| is_home(item) && matches!(fate, Some(Fate::Stays(_))));
         if has_folder_stayed {
             for (item, fate) in chosen.iter().zip(&mut fates) {
                 if fate.is_none() && item.kind != LeftoverKind::SoftwareKey {
@@ -312,7 +313,7 @@ impl Uninstaller {
         });
         Removal {
             mentions: home.map_or_else(Vec::new, |home| mentions::of(&home.item.path)),
-            backup_folder: backup.filter(|folder| std::path::Path::new(folder).is_dir()),
+            backup_folder: backup.filter(|folder| has_saved(folder, &items)),
             items,
         }
     }
@@ -371,13 +372,30 @@ pub fn wait_for_windows_installer(cancellation: &Cancellation) -> bool {
     installer::wait(Duration::from_secs(120), cancellation)
 }
 
+/// Something was saved if an entry could go. Without that there may be an empty folder, which nobody needs.
+fn has_saved(folder: &str, items: &[RemovedItem]) -> bool {
+    let is_entry =
+        |removed: &RemovedItem| removed.item.kind.is_registry() && removed.why_stayed.is_none();
+    if !std::path::Path::new(folder).is_dir() {
+        return false;
+    }
+    // An empty folder goes; one with something in it stays, because this never removes more than that.
+    items.iter().any(is_entry) || {
+        let _ = std::fs::remove_dir(folder);
+        false
+    }
+}
+
+/// Without it, shortcuts and entries lead nowhere.
+fn is_home(item: &Leftover) -> bool {
+    matches!(
+        item.kind,
+        LeftoverKind::InstallFolder | LeftoverKind::ProgramFile
+    )
+}
+
 /// Where programs would run from.
 fn homes(chosen: &[Leftover]) -> impl Iterator<Item = &str> {
-    let programs = chosen.iter().filter(|item| {
-        matches!(
-            item.kind,
-            LeftoverKind::InstallFolder | LeftoverKind::ProgramFile
-        )
-    });
+    let programs = chosen.iter().filter(|item| is_home(item));
     programs.map(|item| item.path.as_str())
 }

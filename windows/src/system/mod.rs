@@ -34,4 +34,4 @@ pub use registry::{Hive, Key, Value};
 pub(crate) use registry::{delete_key, delete_value, set_value};
 pub(crate) use text::{Buffer, expand_variables, take};
 pub use text::{as_path, decode, expand, load_indirect, own_language, parent};
-pub use versions::{VersionTexts, version_texts};
+pub use versions::{VersionTexts, is_own_program, version_texts};

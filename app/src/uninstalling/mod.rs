@@ -33,8 +33,6 @@ pub struct Step {
     cancel: Option<String>,
     /// Enter goes on. Otherwise it closes, or does nothing while something runs.
     is_confirm_first: bool,
-    /// Something is happening right now.
-    is_working: bool,
     /// The dialog stays after an answer and takes the next one. Otherwise the first counts, and what comes after it is too late.
     stays: bool,
 }
@@ -136,6 +134,8 @@ pub struct Sessions {
 #[derive(Default)]
 struct State {
     is_open: bool,
+    /// From the user's yes until there is nothing left but to read.
+    is_working: bool,
     last: u64,
     /// The last step that was answered.
     answered: u64,
@@ -144,12 +144,14 @@ struct State {
 }
 
 impl Sessions {
-    /// Whether quitting now would break something off in the middle.
+    /// Whether quitting now would break something off. That includes the list of what is left: the app itself is gone by then, so
+    /// nobody could ask for that list again.
     pub fn is_busy(&self) -> bool {
-        lock(&self.state)
-            .step
-            .as_ref()
-            .is_some_and(|step| step.is_working)
+        lock(&self.state).is_working
+    }
+
+    fn set_working(&self, is_working: bool) {
+        lock(&self.state).is_working = is_working;
     }
 
     /// Also while a question is asked, or the report is read.
@@ -183,6 +185,7 @@ impl Sessions {
     fn end(&self) {
         let mut state = lock(&self.state);
         state.is_open = false;
+        state.is_working = false;
         state.step = None;
         state.answer = None;
     }
@@ -289,7 +292,9 @@ impl Session<'_> {
         self.ask(step).confirm
     }
 
+    /// The last thing there is to say.
     fn tell(&self, title: String, parts: Vec<Part>) {
+        self.host.burning.set_working(false);
         self.ask(Step {
             title,
             parts,
@@ -319,7 +324,6 @@ impl Session<'_> {
                         text: text.to_owned(),
                         burning: burning.map(str::to_owned),
                     }],
-                    is_working: true,
                     ..Step::default()
                 });
             }
@@ -441,14 +445,15 @@ mod tests {
     }
 
     #[test]
-    fn a_step_that_works_keeps_nara_from_quitting() {
+    fn it_is_busy_from_the_yes_until_the_report() {
         let sessions = Sessions::default();
+        assert!(sessions.begin());
         sessions.show(Step::default());
         assert!(!sessions.is_busy(), "a question can wait for the next time");
-        sessions.show(Step {
-            is_working: true,
-            ..Step::default()
-        });
-        assert!(sessions.is_busy());
+        sessions.set_working(true);
+        sessions.show(Step::default());
+        assert!(sessions.is_busy(), "whatever is shown meanwhile");
+        sessions.end();
+        assert!(!sessions.is_busy() && !sessions.is_open());
     }
 }

@@ -1,0 +1,136 @@
+# Builds NaRa, lets Windows Defender look at it, then installs, uses, updates and removes it on Windows machines that have never seen it.
+# It publishes nothing. It runs for branches called trial/… and when asked to, because these machines cost time.
+name: Build
+on:
+  push:
+    branches: ['trial/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}\target
+  RUST: 1.101.0
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: rustup toolchain install $env:RUST --profile minimal -c clippy; rustup default $env:RUST
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: node --test app/ui-tests/*.test.mjs
+
+  # Also makes the same NaRa with a higher number, so that there is something to update to.
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: rustup toolchain install $env:RUST --profile minimal; rustup default $env:RUST
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: build-${{ hashFiles('Cargo.lock') }}
+      - name: Make both setups
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          $env:NARA_DIST = "$PWD\dist"; .\build.ps1 -Installer -SkipTests
+          foreach ($file in 'app\Cargo.toml', 'Cargo.lock') {
+              $text = [IO.File]::ReadAllText("$PWD\$file")
+              $new = [regex]::Replace($text, '(name = "nara"\r?\nversion = )"[\d.]+"', '$1"99.0.0"')
+              if ($new -eq $text) { throw "No version in $file" }
+              [IO.File]::WriteAllText("$PWD\$file", $new)
+          }
+          $env:NARA_DIST = "$PWD\next"; .\build.ps1 -Installer -SkipTests
+      - name: Ask Windows Defender
+        shell: powershell
+        run: .\tools\ask-defender.ps1 dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/NaRa-Rust-Setup-*.exe
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-version
+          path: next/NaRa-Rust-Setup-*.exe
+          retention-days: 1 # nobody should install this one
+
+  features:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025] # the first one is of the Windows 10 generation
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: setup
+      - uses: actions/download-artifact@v5
+        with:
+          name: next-version
+          path: next
+      - name: Update, download apps and a pack, uninstall, burn, quit, diary
+        shell: powershell
+        run: .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Out features
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: features-${{ matrix.os }}
+          path: features
+          retention-days: 7
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, culture: ar-SA, other: true } # next to the NaRa in C#
+          - { os: windows-11-arm, culture: de-DE }            # runs the x64 program through emulation
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: setup
+      - name: Install, use, upgrade, uninstall
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ('${{ matrix.other }}') { gh release download -R NaMohaaa/NEXUS --pattern 'NaRa-Setup-*.exe' --dir other }
+          $other = Get-Item other\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          .\tools\try-on-clean-pc.ps1 -Setup (Get-Item setup\*.exe).FullName -Out result -Culture ${{ matrix.culture }} -Other "$other"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.os }}-${{ matrix.culture }}
+          path: result
+          retention-days: 7

@@ -42,14 +42,28 @@ use std::{env, thread};
 use tauri::{AppHandle, Emitter};
 
 pub const NAME: &str = "NaRa Rust";
-pub const VERSION: Version = Version(2, 0, 0);
+/// From Cargo.toml, like the version of the program and of the setup.
+pub const VERSION: Version = Version(
+    number(env!("CARGO_PKG_VERSION_MAJOR")),
+    number(env!("CARGO_PKG_VERSION_MINOR")),
+    number(env!("CARGO_PKG_VERSION_PATCH")),
+);
 pub const FEED: Feed = Feed {
     repository: "NaMohaaa/NaRa-Rust",
+    // What installer/nara-rust.iss calls it. A test compares the two.
+    setups: &["NaRa-Rust-Setup-"],
 };
 /// Where the data is, instead of the usual place. For tests, and for whoever wants two.
 const DATA: &str = "NARA_RUST_DATA";
 /// NaRa's own purple, for whoever starts it for the first time.
 pub const FIRST_ACCENT: &str = "#A855F7";
+
+const fn number(text: &str) -> u32 {
+    match u32::from_str_radix(text, 10) {
+        Ok(number) => number,
+        Err(_) => panic!("a version consists of numbers"),
+    }
+}
 
 const LAUNCH_AGAIN_AFTER: Duration = Duration::from_millis(900);
 
@@ -117,6 +131,8 @@ pub struct State {
 
 pub struct Host {
     me: Weak<Self>,
+    /// Tells this copy from one with its data somewhere else.
+    pub id: String,
     app: OnceLock<AppHandle>,
     pub paths: Paths,
     pub archive: String,
@@ -175,7 +191,7 @@ pub fn own_folder() -> PathBuf {
 
 impl Host {
     pub fn open(place: Place) -> Arc<Self> {
-        let Place { paths, archive, .. } = place;
+        let Place { paths, archive, id } = place;
         let settings = Arc::new(SettingsService::open(paths.settings()));
         let is_first_run = !settings.current().first_run_done;
         if is_first_run && settings.current().accent == Settings::default().accent {
@@ -201,6 +217,7 @@ impl Host {
             });
             Self {
                 me: me.clone(),
+                id,
                 app: OnceLock::new(),
                 is_first_run,
                 language,
@@ -380,8 +397,8 @@ impl Host {
     pub fn ask_to_quit(self: &Arc<Self>, starts_again: bool) {
         if self.queue.is_busy() || self.burning.is_busy() {
             windows::show_main(self);
-            // Apps that go first: what is half installed is worse than what is still there.
-            self.tell("ask-to-quit", (self.queue.is_busy(), starts_again));
+            let busy = (self.queue.is_busy(), self.burning.is_busy());
+            self.tell("ask-to-quit", (busy.0, busy.1, starts_again));
         } else {
             self.quit(starts_again);
         }
@@ -708,5 +725,18 @@ pub fn open_folder(folder: &str) {
     let explorer = format!(r"{}\..\explorer.exe", system_folder());
     if let Err(error) = Command::new(explorer).arg(folder).spawn() {
         log::warn(format_args!("Opening {folder}: {error}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn updates_are_looked_for_under_the_name_the_setup_has() {
+        let script = include_str!("../../installer/nara-rust.iss");
+        let name = format!("OutputBaseFilename={}{{#AppVersion}}", FEED.setups[0]);
+        assert!(script.lines().any(|line| line == name), "{name}");
+        assert_eq!(VERSION.to_string(), env!("CARGO_PKG_VERSION"));
     }
 }

@@ -1,7 +1,7 @@
 //! One app, thoroughly: its own uninstaller first, then what it left behind. Once the app itself goes, its icon burns: while things
 //! are removed, and down to ash in the report. It never holds up the work, and what could not be removed is said first.
 
-use super::words::{heading, place};
+use super::words::{heading, is_program_there, place};
 use super::{Line, Part, Session, Step, may_exist};
 use crate::host::open_folder;
 use nara_core::Cancellation;
@@ -37,6 +37,7 @@ pub fn run(session: &Session, entry: &AppEntry, name: &str, has_changed: &mut bo
     if !confirm(session, &plan) {
         return space.stop();
     }
+    host.burning.set_working(true);
     let space = space.finish(Duration::from_secs(1));
     *has_changed = true;
     let work = Work {
@@ -223,7 +224,6 @@ impl Work<'_> {
             }],
             confirm: Some(session.text("Look for leftovers")),
             cancel: Some(session.text("Cancel")),
-            is_working: true,
             ..Step::default()
         });
         let answers = &session.host.burning;
@@ -247,7 +247,9 @@ impl Work<'_> {
         let text = session.say("Looking for what {0} left behind…", &plan.name);
         let left = session.busy(&text, None, || uninstaller.leftovers(plan));
         if left.items.is_empty() {
-            let is_clean = plan.command.is_some() && !uninstaller.is_still_installed(plan);
+            let is_clean = plan.command.is_some()
+                && !uninstaller.is_still_installed(plan)
+                && !is_program_there(plan);
             let (title, first) = if is_clean {
                 let text = "{0} is uninstalled, and NaRa found nothing it left behind.";
                 ("Nothing is left", self.ash(session.say(text, &plan.name)))
@@ -360,6 +362,7 @@ impl Work<'_> {
     /// The last step. Meanwhile it is worked out how much space there is now.
     fn show_ash(&self, step: Step, removal: &Removal) {
         let session = self.session;
+        session.host.burning.set_working(false);
         let has_ash = step
             .parts
             .iter()

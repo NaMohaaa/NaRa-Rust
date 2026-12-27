@@ -43,16 +43,22 @@ fn main() {
         let _ = env::set_current_dir(home);
     }
     let place = Place::of_this_copy();
+    // The setup asks for that and waits. Nobody would see that there is something to answer.
+    let is_quiet = options.quit;
     log::init(&place.paths.logs());
     // Windows 11 has it, and nearly every Windows 10. Without it there would only be an icon next to the clock.
     if let Err(error) = tauri::webview_version() {
         log::error(format_args!("There is no WebView2: {error}"));
-        show_error(NAME, NO_WEBVIEW);
+        if !is_quiet {
+            show_error(NAME, NO_WEBVIEW);
+        }
         return;
     }
     if let Err(error) = run(place, options) {
         log::error(format_args!("NaRa could not start: {error}"));
-        show_error(NAME, &format!("NaRa could not start.\n\n{error}"));
+        if !is_quiet {
+            show_error(NAME, &format!("NaRa could not start.\n\n{error}"));
+        }
     }
 }
 

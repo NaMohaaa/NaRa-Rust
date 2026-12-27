@@ -12,7 +12,7 @@ const files = (folder) => readdirSync(folder).flatMap((name) => {
 });
 
 /** Only for the log, or a name that is the same in every language. */
-const NOT_WORDS = /^(NaRa Rust$|NaRa \{today\}|Scan \{|Segoe|\{|Asking the thread|Closing a page$|(Hiding|Moving|Restoring|Changing|Setting) the |The (button for minimising|window could not|quick search could not)|The setup ended)/;
+const NOT_WORDS = /^(Tao Thread |NaRa Rust$|NaRa \{today\}|Scan \{|Segoe|\{|Asking the thread|Closing a page$|(Hiding|Moving|Restoring|Changing|Setting) the |The (button for minimising|window could not|quick search could not)|The setup ended)/;
 
 const plain = (text) => text.replace(/\\n/g, '\n').replace(/\\(['"\\])/g, '$1');
 

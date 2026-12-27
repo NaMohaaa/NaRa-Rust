@@ -1,9 +1,9 @@
 //! Finds and closes programs that run from a folder. Only the file that a process was started from counts, never its name.
 
-use crate::system::Process;
+use crate::system::{Process, is_own_program};
 use nara_core::chars::same_ignoring_case;
 use nara_core::discovery::{file_name_without_extension, is_under, is_windows_path, same_path};
-use nara_core::{log, own_name};
+use nara_core::log;
 use std::thread;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -66,7 +66,7 @@ fn is_meant(id: u32, path: &str, home: &str) -> bool {
     let is_this = own.is_some_and(|own| own.to_str().is_some_and(|o| same_ignoring_case(o, path)));
     id != std::process::id()
         && !is_this
-        && !own_name::is_program(path)
+        && !is_own_program(path)
         && !is_windows_path(path)
         && (is_under(path, home) || same_path(path, home))
 }

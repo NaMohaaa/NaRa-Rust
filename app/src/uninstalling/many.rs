@@ -32,6 +32,8 @@ enum Outcome {
     /// Its turn has not come, and will not if the user stopped.
     Untouched,
     Gone,
+    /// Windows no longer lists it, but it can still be started.
+    ProgramStays,
     /// It has no uninstaller, or nothing on this PC tells whether it worked.
     Unknown,
     StillThere,
@@ -100,6 +102,7 @@ pub fn run(
     if !confirm(session, &batch.plans, &batch.kept, is_burning) {
         return sizes.into_iter().for_each(Measuring::stop);
     }
+    host.burning.set_working(true);
     let until = Instant::now() + Duration::from_millis(1500);
     let left = || until.saturating_duration_since(Instant::now());
     let mut spaces = sizes.into_iter().map(|size| size.finish(left()));
@@ -121,6 +124,7 @@ pub fn run(
     if is_burning {
         remove_leftovers(session, &mut works);
     }
+    look_again(&mut works);
     report(session, &works, is_burning);
 }
 
@@ -191,6 +195,9 @@ fn state(session: &Session, outcome: &Outcome, is_burning: bool) -> String {
     match outcome {
         Outcome::Failed(Some(why)) => why.clone(),
         Outcome::Gone => session.text("Uninstalled"),
+        Outcome::ProgramStays => {
+            session.text("Windows no longer lists it, but its program is still there")
+        }
         Outcome::Unknown if is_burning => session.text("NaRa looks for its files afterwards"),
         Outcome::Unknown => session.text("NaRa can't tell whether it is gone"),
         Outcome::StillThere => {
@@ -293,7 +300,6 @@ fn uninstall_all(session: &Session, works: &mut [Work], is_burning: bool) {
         ],
         confirm: Some(session.text("Next app")),
         cancel: Some(session.text("Stop")),
-        is_working: true,
         stays: true,
         ..Step::default()
     });
@@ -504,6 +510,23 @@ fn remove_leftovers(session: &Session, works: &mut [Work]) {
     }
 }
 
+/// An uninstaller can take its entry from the list of Windows and still leave the program, such as when it is running. The last files
+/// may also go a little after the entry does.
+fn look_again(works: &mut [Work]) {
+    let is_doubtful = |work: &Work| {
+        work.outcome == Outcome::Gone && work.plan.command.is_some() && is_program_there(work.plan)
+    };
+    for _ in 0..12 {
+        if !works.iter().any(is_doubtful) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    for work in works.iter_mut().filter(|work| is_doubtful(work)) {
+        work.outcome = Outcome::ProgramStays;
+    }
+}
+
 // ---- The report ----------------------------------------------------------------------------------
 
 fn report(session: &Session, works: &[Work], is_burning: bool) {
@@ -576,6 +599,7 @@ fn report(session: &Session, works: &[Work], is_burning: bool) {
         let values = [number(gone.len()), number(works.len())];
         session.language.fill("{0} of {1} apps are gone", &values)
     };
+    session.host.burning.set_working(false);
     let id = session.show(session.report(title, parts, backup.as_deref()));
     let is_closed = Cancellation::default();
     let meters: Vec<_> = gone

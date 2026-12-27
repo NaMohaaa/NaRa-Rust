@@ -21,5 +21,6 @@ pub use load::{LoadMeter, Usage};
 pub use startup::{Startup, StartupState, startup_programs};
 pub use this_pc::DiaryPc;
 pub use window::{
-    AtTheBottom, Bounds, bounds, bring_to_front, on_session_end, pointer, set_bounds, show_error,
+    AtTheBottom, Bounds, bounds, bring_to_front, let_other_copies_in, on_session_end, pointer,
+    set_bounds, show_error, windows_here,
 };

@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 const ENGLISH: Language = Language::English;
 const FEED: Feed = Feed {
     repository: "NaMohaaa/NEXUS",
+    setups: &["NaRa-Setup-", "NEXUS-Setup-"],
 };
 
 fn read<T: for<'de> Deserialize<'de>>(value: &Value) -> T {
@@ -154,7 +155,7 @@ fn answer(rule: &str, q: &Value) -> Value {
         "forWinget" => json!(for_winget(text(q))),
         "notes" => json!(notes_to_text(text(q))),
         "version" => json!(Version::parse(text(q)).map(|v| v.to_string())),
-        "fileVersion" => json!(version_of_file(text(q)).map(|v| v.to_string())),
+        "fileVersion" => json!(FEED.version_of_file(text(q)).map(|v| v.to_string())),
         "release" => match FEED.parse(text(q).as_bytes(), Version(1, 1, 0)) {
             Err(_) => json!("error"),
             Ok(found) => json!(found.map(|u| json!([

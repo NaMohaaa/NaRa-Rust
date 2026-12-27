@@ -268,7 +268,9 @@ impl UpdateService {
     }
 
     fn is_newer_setup(&self, file_name: &OsStr) -> bool {
-        let version = file_name.to_str().and_then(feed::version_of_file);
+        let version = file_name
+            .to_str()
+            .and_then(|name| self.feed.version_of_file(name));
         version.is_some_and(|version| version > self.current)
     }
 
@@ -294,8 +296,7 @@ impl UpdateService {
             let file = file?;
             let name = file.file_name();
             let is_ours = name.to_str().is_some_and(|name| {
-                let is_setup = |start: &str| chars::starts_ignoring_case(name, start);
-                (is_setup("NaRa-Setup-") || is_setup("NEXUS-Setup-"))
+                self.feed.start_of_setup(name).is_some()
                     && [".exe", ".part"]
                         .iter()
                         .any(|end| chars::ends_ignoring_case(name, end))

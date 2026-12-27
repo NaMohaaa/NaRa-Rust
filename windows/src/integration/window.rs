@@ -3,26 +3,37 @@
 use nara_core::log;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{
+    CloseHandle, HLOCAL, HWND, LPARAM, LRESULT, LocalFree, POINT, RECT, WPARAM,
+};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
-use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::Security::Authorization::{
+    ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+};
+use windows::Win32::Security::{
+    DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SetKernelObjectSecurity,
+};
+use windows::Win32::System::Threading::{
+    AttachThreadInput, GetCurrentThreadId, OpenMutexW, SYNCHRONIZATION_ACCESS_RIGHTS,
+};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, SendInput};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, EVENT_SYSTEM_FOREGROUND, GW_HWNDPREV, GWL_EXSTYLE, GetForegroundWindow,
-    GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId,
-    HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsHungAppWindow, IsIconic, IsWindow,
-    IsWindowVisible, IsZoomed, KillTimer, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW,
-    SC_MINIMIZE, SET_WINDOW_POS_FLAGS, SIZE_MINIMIZED, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
-    SetTimer, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOWPLACEMENT, WINDOWPOS,
-    WINEVENT_OUTOFCONTEXT, WM_ENDSESSION, WM_NCDESTROY, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
+    BringWindowToTop, ChangeWindowMessageFilterEx, EVENT_SYSTEM_FOREGROUND, EnumThreadWindows,
+    GW_HWNDPREV, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW,
+    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, HWND_BOTTOM, HWND_NOTOPMOST,
+    HWND_TOP, HWND_TOPMOST, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, IsZoomed,
+    KillTimer, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MSGFLT_ALLOW, MessageBoxW, SC_MINIMIZE,
+    SET_WINDOW_POS_FLAGS, SIZE_MINIMIZED, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetTimer,
+    SetWindowPos, ShowWindow, ShowWindowAsync, WINDOWPLACEMENT, WINDOWPOS, WINEVENT_OUTOFCONTEXT,
+    WM_CLOSE, WM_COPYDATA, WM_ENDSESSION, WM_NCDESTROY, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
     WM_WINDOWPOSCHANGING, WPF_RESTORETOMAXIMIZED, WS_EX_TOPMOST,
 };
-use windows::core::HSTRING;
+use windows::core::{BOOL, HSTRING, w};
 
 fn handle(window: isize) -> HWND {
     HWND(window as *mut _)
@@ -153,11 +164,14 @@ pub fn set_bounds(window: isize, (x, y, width, height): Bounds) {
 const ENDING: usize = 0x4E61_5262;
 /// Windows wants only this program to end, for example because a setup replaces it.
 const ENDSESSION_CLOSEAPP: isize = 1;
+/// To change who may use it.
+const MUTEX_CHANGE: SYNCHRONIZATION_ACCESS_RIGHTS = SYNCHRONIZATION_ACCESS_RIGHTS(0x0004_0000);
 
 type Ended = Box<dyn Fn(bool)>;
 
 /// Tells when Windows signs out or asks the program to end, right before it does so by force. The answer to `is_only_us` is the
-/// argument. Call it on the thread of the window; `ended` runs there too.
+/// argument. It is also true when somebody asks this window to close, such as the Task Manager: that would take the window away and
+/// leave the program running without it. Call it on the thread of the window; `ended` runs there too.
 pub fn on_session_end(window: isize, ended: impl Fn(bool) + 'static) {
     let ended: Box<Ended> = Box::new(Box::new(ended));
     let data = Box::into_raw(ended);
@@ -179,13 +193,17 @@ unsafe extern "system" fn end_hook(
     _id: usize,
     data: usize,
 ) -> LRESULT {
-    if message == WM_ENDSESSION && first.0 != 0 {
+    let is_to_close = message == WM_CLOSE;
+    if is_to_close || message == WM_ENDSESSION && first.0 != 0 {
         // SAFETY: `data` is the box from `on_session_end`, which lives until WM_NCDESTROY.
         let ended = unsafe { &*(data as *const Ended) };
-        let is_only_us = second.0 & ENDSESSION_CLOSEAPP != 0;
+        let is_only_us = is_to_close || second.0 & ENDSESSION_CLOSEAPP != 0;
         if catch_unwind(AssertUnwindSafe(|| ended(is_only_us))).is_err() {
             log::error("Saving at the end of the session failed");
         }
+    }
+    if is_to_close {
+        return LRESULT(0);
     }
     if message == WM_NCDESTROY {
         // SAFETY: this is the last message of the window. The hook goes first, so nobody uses the box after this.
@@ -196,6 +214,57 @@ unsafe extern "system" fn end_hook(
     }
     // SAFETY: passes on what Windows gave us.
     unsafe { DefSubclassProc(window, message, first, second) }
+}
+
+/// The windows of this thread with the names of their classes, also those that nobody sees.
+pub fn windows_here() -> Vec<(isize, String)> {
+    unsafe extern "system" fn note(window: HWND, found: LPARAM) -> BOOL {
+        // SAFETY: `EnumThreadWindows` passes on the address it got below, during that call and on that thread.
+        let found = unsafe { &mut *(found.0 as *mut Vec<(isize, String)>) };
+        let mut name = [0; 257];
+        // SAFETY: Windows writes at most as much as the space it is given.
+        let length = unsafe { GetClassNameW(window, &mut name) };
+        let name = String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0)]);
+        found.push((window.0 as isize, name));
+        true.into()
+    }
+    let mut found: Vec<(isize, String)> = Vec::new();
+    // SAFETY: `note` has the signature Windows wants, and the list outlives the call.
+    let _ = unsafe {
+        let list = LPARAM(&raw mut found as isize);
+        EnumThreadWindows(GetCurrentThreadId(), Some(note), list)
+    };
+    found
+}
+
+/// When this copy runs as administrator, others that the same user starts could neither see that it is there nor pass on what they were
+/// asked for. They would open a second time, on the same data. `mutex` is what they look for, `window` is who they tell.
+pub fn let_other_copies_in(mutex: &str, window: isize) {
+    // Whoever is signed in here, the administrators and Windows. The name is only known within this session anyway.
+    let rights = w!("D:(A;;0x1F0001;;;IU)(A;;0x1F0001;;;BA)(A;;0x1F0001;;;SY)");
+    let mut allowed = PSECURITY_DESCRIPTOR::default();
+    // SAFETY: the names live as long as the calls, and what Windows hands out is given back once.
+    let result = unsafe {
+        OpenMutexW(MUTEX_CHANGE, false, &HSTRING::from(mutex)).and_then(|mutex| {
+            let result = ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                rights,
+                SDDL_REVISION_1,
+                &mut allowed,
+                None,
+            )
+            .and_then(|()| SetKernelObjectSecurity(mutex, DACL_SECURITY_INFORMATION, allowed));
+            if !allowed.is_invalid() {
+                LocalFree(Some(HLOCAL(allowed.0)));
+            }
+            let _ = CloseHandle(mutex);
+            result.and_then(|()| {
+                ChangeWindowMessageFilterEx(handle(window), WM_COPYDATA, MSGFLT_ALLOW, None)
+            })
+        })
+    };
+    if let Err(error) = result {
+        log::warn(format_args!("Other copies may not find this one: {error}"));
+    }
 }
 
 // ---- At the bottom ---------------------------------------------------------------------------
@@ -437,13 +506,15 @@ pub fn pointer() -> Option<(i32, i32)> {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
-    use super::{AtTheBottom, ENDSESSION_CLOSEAPP, bounds, on_session_end, set_bounds};
+    use super::{
+        AtTheBottom, ENDSESSION_CLOSEAPP, bounds, on_session_end, set_bounds, windows_here,
+    };
     use std::cell::RefCell;
     use std::rc::Rc;
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, GetWindowLongW, SC_MINIMIZE, SW_MAXIMIZE, SW_MINIMIZE,
-        SendMessageW, ShowWindow, WINDOW_EX_STYLE, WM_ENDSESSION, WM_SYSCOMMAND,
+        SendMessageW, ShowWindow, WINDOW_EX_STYLE, WM_CLOSE, WM_ENDSESSION, WM_SYSCOMMAND,
         WS_OVERLAPPEDWINDOW,
     };
     use windows::core::w;
@@ -529,6 +600,10 @@ mod tests {
         window.send(WM_ENDSESSION, 1, 0);
         window.send(WM_ENDSESSION, 1, ENDSESSION_CLOSEAPP);
         assert_eq!(*told.borrow(), [false, true]);
+        window.send(WM_CLOSE, 0, 0);
+        assert_eq!(*told.borrow(), [false, true, true]);
+        assert!(bounds(window.id()).is_some(), "closing would take it away");
+        assert!(windows_here().iter().any(|(id, _)| *id == window.id()));
         assert_eq!(Rc::strong_count(&told), 2);
         drop(window);
         assert_eq!(Rc::strong_count(&told), 1, "nothing of it is left behind");

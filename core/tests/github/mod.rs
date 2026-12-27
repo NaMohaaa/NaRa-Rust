@@ -14,6 +14,7 @@ use url::Url;
 
 pub const FEED: Feed = Feed {
     repository: "NaMohaaa/NEXUS",
+    setups: &["NaRa-Setup-", "NEXUS-Setup-"],
 };
 pub const API: &str = "https://api.github.com/repos/NaMohaaa/NEXUS/releases/latest";
 pub const STORAGE: &str = "https://release-assets.githubusercontent.com/setup?token=1";

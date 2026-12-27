@@ -19,7 +19,13 @@ pub fn is(name: &str) -> bool {
 /// A name that cargo gives to a program has no spaces.
 const BUILT: &str = "nara-rust";
 
-/// Other programs are called Nexus.exe too, so whoever has more than the path should look at the publisher as well.
+/// Other programs are called Nexus.exe too, so this looks at who made it. If nobody knows that, it counts as ours: better safe.
+pub fn is_ours(file: &str, maker: Option<&str>) -> bool {
+    let maker = maker.map(str::trim).filter(|maker| !maker.is_empty());
+    is_program(file) && maker.is_none_or(|maker| same_ignoring_case(maker, PUBLISHER))
+}
+
+/// By its name alone.
 pub fn is_program(file: &str) -> bool {
     let name = file_name_without_extension(file);
     file.rfind('.')

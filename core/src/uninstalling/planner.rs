@@ -50,7 +50,7 @@ pub fn is_offered(entry: &AppEntry) -> bool {
     }
     let target = entry.target_path.as_deref();
     // Another copy of NaRa would take the data of this one along.
-    if target.is_some_and(own_name::is_program) {
+    if target.is_some_and(|file| own_name::is_ours(file, entry.publisher.as_deref())) {
         return false;
     }
     if let Some(family) = &entry.package_family_name {

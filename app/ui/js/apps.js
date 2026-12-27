@@ -8,6 +8,7 @@ import { picture, sourceOf } from './icons.js';
 import { colorChoice, customColor, glyphChoice } from './look.js';
 import { app, navigate, state } from './state.js';
 import { N, T } from './text.js';
+import { uninstallApps } from './uninstall.js';
 
 export const launch = (id, asAdmin = false) => call('launch', { id, asAdmin });
 
@@ -102,7 +103,7 @@ export async function appEntries(ids, page) {
     },
     { text: T('Remove from launcher'), sign: '\uE74D', run: () => call('remove_apps', { ids }) },
     null,
-    one?.canBurn && { text: T('Burn it (force uninstall)…'), sign: '\uECAD', run: () => call('uninstall', { ids, burn: true }) },
+    one?.canBurn && { text: T('Burn it (force uninstall)…'), sign: '\uECAD', run: () => uninstallApps(ids, true) },
   ];
 }
 

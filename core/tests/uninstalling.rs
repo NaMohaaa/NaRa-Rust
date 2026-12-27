@@ -374,7 +374,17 @@ fn windows_nara_and_helpers_are_not_offered() {
         ..app("Nowhere", "x")
     };
     assert!(is_offered(&super_app()));
+    let of_others = AppEntry {
+        publisher: Some("Other Works".into()),
+        ..app("Nexus", r"C:\Program Files\Nexus\Nexus.exe")
+    };
+    assert!(is_offered(&of_others), "others use that name too");
+    let ours = AppEntry {
+        publisher: Some("NaMoha".into()),
+        ..of_others
+    };
     for entry in [
+        ours,
         app("Notepad", r"C:\Windows\notepad.exe"),
         of_kind(EntryKind::Helper),
         of_kind(EntryKind::SystemTool),

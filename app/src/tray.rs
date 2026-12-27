@@ -4,7 +4,8 @@ use crate::host::{Host, NAME};
 use crate::{actions, scanning, windows};
 use nara_core::{lock, log};
 use nara_windows::integration::{
-    Balloons, are_desktop_icons_visible, on_session_end, show_desktop_icons,
+    Balloons, are_desktop_icons_visible, let_other_copies_in, on_session_end, show_desktop_icons,
+    windows_here,
 };
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
@@ -111,6 +112,7 @@ fn menu(app: &AppHandle, items: &[Item]) -> tauri::Result<Menu<Wry>> {
 
 /// On the thread of the windows, once.
 pub fn create(host: &Arc<Host>, app: &AppHandle) {
+    stay_reachable(host);
     let items = items(host);
     let (chosen, clicked) = (Arc::downgrade(host), Arc::downgrade(host));
     let result = menu(app, &items).and_then(|menu| {
@@ -150,6 +152,29 @@ pub fn create(host: &Arc<Host>, app: &AppHandle) {
         }
         // Without it NaRa can still be opened from the Start menu.
         Err(error) => log::error(format_args!("The tray icon: {error}")),
+    }
+}
+
+/// Hidden windows that NaRa cannot do without: one hears of further starts, the other of everything the windows are asked to do.
+const HEARS_OF_STARTS: &str = "-sic";
+const KEEPS_IT_GOING: &str = "Tao Thread Event Target";
+
+/// Who asks a program to close asks all its windows, also those.
+fn stay_reachable(host: &Arc<Host>) {
+    for (window, class) in windows_here() {
+        let hears_of_starts = class.ends_with(HEARS_OF_STARTS);
+        if !hears_of_starts && class != KEEPS_IT_GOING {
+            continue;
+        }
+        if hears_of_starts {
+            let_other_copies_in(&format!("{}-sim", host.id), window);
+        }
+        let asked = Arc::downgrade(host);
+        on_session_end(window, move |is_only_us| {
+            if is_only_us && let Some(host) = asked.upgrade() {
+                host.quit(false);
+            }
+        });
     }
 }
 

@@ -1,3 +1,4 @@
+use nara_core::own_name;
 use std::ffi::c_void;
 use std::ptr::null_mut;
 use windows::Win32::Storage::FileSystem::{
@@ -45,6 +46,11 @@ pub fn version_texts(path: &str) -> VersionTexts {
         product: text("ProductName"),
         product_version: text("ProductVersion"),
     }
+}
+
+/// NaRa itself, in any version and wherever it lies.
+pub fn is_own_program(path: &str) -> bool {
+    own_name::is_program(path) && own_name::is_ours(path, version_texts(path).company.as_deref())
 }
 
 struct Block(Vec<u8>);

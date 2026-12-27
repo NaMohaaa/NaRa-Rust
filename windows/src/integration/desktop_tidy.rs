@@ -3,14 +3,14 @@ use crate::icons::APPS_FOLDER;
 use crate::launching::{is_packaged, scheme};
 use crate::system::{
     FileOperation, Folder, ItemList, Link, Watcher, can_add_to, can_move_away, compare_names,
-    is_there, on_shell_thread, parent, read_link,
+    is_own_program, is_there, on_shell_thread, parent, read_link,
 };
 use nara_core::chars::{
     contains_ignoring_case, is_blank, same_ignoring_case, starts_ignoring_case, upper,
 };
 use nara_core::discovery::{extension, file_name, file_name_without_extension};
+use nara_core::log;
 use nara_core::model::{ArchivedShortcut, Moment};
-use nara_core::{log, own_name};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -372,7 +372,7 @@ fn leads_to_program(target: &str, arguments: Option<&str>) -> bool {
         own.to_str()
             .is_some_and(|own| same_ignoring_case(own, target))
     });
-    if is_this || own_name::is_program(target) {
+    if is_this || is_own_program(target) {
         return false;
     }
     // "explorer.exe D:\Photos" is a folder in disguise; "explorer.exe shell:AppsFolder\…" is an app.

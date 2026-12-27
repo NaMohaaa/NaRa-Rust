@@ -164,13 +164,14 @@ function keys(event) {
 
 let isAsking = false;
 
-async function askToQuit([isInstalling, startsAgain]) {
+async function askToQuit([isInstalling, isUninstalling, startsAgain]) {
   if (isAsking) return;
   isAsking = true;
-  const text = isInstalling
-    ? T('NaRa is still installing apps. If it quits now, the one it is working on may stay incomplete, and the ones after it are not installed.')
-    : T('NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.');
-  const cancel = isInstalling ? T('Keep installing') : T('Keep uninstalling');
+  const text = [
+    isInstalling && T('NaRa is still installing apps. If it quits now, the one it is working on may stay incomplete, and the ones after it are not installed.'),
+    isUninstalling && T('NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.'),
+  ].filter(Boolean);
+  const cancel = text.length > 1 ? T('Cancel') : isInstalling ? T('Keep installing') : T('Keep uninstalling');
   // In front of the dialog of what is being uninstalled, which is there as long as that takes.
   if (await question(T('Quit NaRa now?'), text, T('Quit NaRa'), { cancel, isSafe: true, isOnTop: true })) call('quit_anyway', { startsAgain });
   isAsking = false;

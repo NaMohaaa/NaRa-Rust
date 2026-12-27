@@ -1,9 +1,10 @@
 # Builds NaRa, lets Windows Defender look at it, then installs, uses, updates and removes it on Windows machines that have never seen it.
-# It publishes nothing. It runs for branches called trial/… and when asked to, because these machines cost time.
+# If all of that works on main and the version in app/Cargo.toml is new, it is published. NaRa Rust offers it to everybody from then on.
 name: Build
 on:
   push:
-    branches: ['trial/**']
+    branches: [main, 'trial/**'] # on trial/… everything is tried, and nothing is published
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -135,3 +136,21 @@ jobs:
           name: result-${{ matrix.os }}-${{ matrix.culture }}
           path: result
           retention-days: 7
+
+  release:
+    needs: [test, try, features]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: setup
+      - name: Publish, if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/publish.sh setup

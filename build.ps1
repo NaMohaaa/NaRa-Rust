@@ -29,12 +29,13 @@ New-Item -ItemType Directory -Force $app | Out-Null
 $release = Join-Path $env:CARGO_TARGET_DIR 'release'
 Copy-Item (Join-Path $release 'nara-rust.exe') (Join-Path $app 'NaRa Rust.exe')
 Copy-Item 'windows\winget\Microsoft.Management.Deployment.winmd' $app
+Copy-Item LICENSE (Join-Path $app 'LICENSE.txt')
 Invoke-Tool node tools/notices.mjs (Join-Path $app 'THIRD-PARTY-NOTICES.txt')
 $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $app 'NaRa Rust.exe')))
 if ($text.IndexOf($env:USERPROFILE, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $text.IndexOf($env:USERPROFILE.Replace('\', '/'), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
     throw 'The program holds the path of your user folder'
 }
-$files = 'NaRa Rust.exe', 'Microsoft.Management.Deployment.winmd', 'THIRD-PARTY-NOTICES.txt'
+$files = 'NaRa Rust.exe', 'Microsoft.Management.Deployment.winmd', 'THIRD-PARTY-NOTICES.txt', 'LICENSE.txt'
 [IO.File]::WriteAllLines((Join-Path $app 'nara-files.txt'), $files)
 $others = Get-ChildItem $app | Where-Object { $_.Name -notin ($files + 'nara-files.txt') }
 if ($others) { throw "Something else is in ${app}: $($others.Name -join ', ')" }

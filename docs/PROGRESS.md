@@ -19,7 +19,7 @@ below names what still differs. On the developer's PC both find the same 272 app
 | `Nexus.Core/Uninstalling` | `core/src/uninstalling` | The rules: done, 2026-12-27. Reading the PC and removing are in `windows/src/uninstalling` |
 | `Nexus.Core/Fire` | `core/src/fire`, `app/ui/js/fire.js` | Done, 2026-12-27. In Rust for the fire on the desktop, in the page for the ones in the window |
 | `Nexus.Windows` | `windows/src` | Done, 2026-12-27 |
-| `Nexus.App`, the installer | `app`, `installer` | Done, 2026-12-27. Built, never installed |
+| `Nexus.App`, the installer | `app`, `installer` | Done, 2026-12-27 |
 
 What each part has to do is written down in [behaviour](behaviour): the core ([discovery, search, library](behaviour/core-discovery-search.md),
 [data and features](behaviour/core-data-features.md)), [Windows](behaviour/windows.md) and [the interface](behaviour/app-interface.md). These
@@ -201,12 +201,12 @@ Different on purpose:
 - It is a second program beside the C# one: the name "NaRa Rust", its own data in `%LOCALAPPDATA%\NaRa Rust`, its own entry for the start with Windows,
   its own stored desktop shortcuts. Its shortcut for the quick search is Win+Alt+N where Alt+Space is taken.
 - Pack files go on opening with the C# version where that is installed. "Open with" offers this one as well.
-- It looks for updates by itself only when its setup installed it. There is no release yet.
+- It looks for updates by itself only when its setup installed it.
 - Without WebView2 it says so and ends. Windows 11 always has it.
 
 ## Trials on throwaway machines
 
-Every push to a branch `trial/…` builds the setup, has Windows Defender look at it, and uses it on fresh machines of GitHub (`tools/try-*.ps1`), by clicking
+Every push builds the setup, has Windows Defender look at it, and uses it on fresh machines of GitHub (`tools/try-*.ps1`), by clicking
 like a user: Windows Server 2022 (built like Windows 10, without Mica), Windows Server 2025 and Windows 11 on ARM. Installing, updating with a failure in the middle
 and without, installing from another language, beside the C# NaRa, uninstalling and burning sample apps one by one and four at once, undoing it from the Recycle
 Bin, an uninstaller that gives up, quitting in the middle by every way there is, and the diary.

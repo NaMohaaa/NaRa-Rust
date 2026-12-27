@@ -1,4 +1,4 @@
-NaRa is free to download and use.
+NaRa is free to download and use. It is open source under the MIT License, which is in the file LICENSE.txt in the program folder.
 
 It comes as it is, without any warranty. As far as the law allows, its author is not liable for damage that comes from
 using it.

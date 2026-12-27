@@ -43,7 +43,7 @@ for (const id of used) {
 
 const fixed = readFileSync(new URL('./notices-fixed.txt', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
 const parts = [
-  'THIRD-PARTY NOTICES FOR NaRa\n\nNaRa is distributed together with the components below. Each belongs to its owner and is covered by its own terms.\nThey apply to these components only, not to NaRa itself.',
+  'THIRD-PARTY NOTICES FOR NaRa\n\nNaRa is distributed together with the components below. Each belongs to its owner and is covered by its own terms.\nThey apply to these components only, not to NaRa itself, which is under the MIT License (LICENSE.txt).\n\nThe names and icons of the apps in "Get apps" and "Packs" belong to their makers and are not covered by the license of NaRa.',
   fixed,
   ...[...texts.values()].map(({ text, of }) => `${LINE}\n${[...of].sort().join('\n')}\n${LINE}\n\n${text}`),
   `${LINE}\nThese bring no text of their own. The licence each names is among those above.\n${LINE}\n\n${without.sort().join('\n')}`,

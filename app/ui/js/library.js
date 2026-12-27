@@ -518,7 +518,12 @@ export function createLibrary() {
   return {
     element,
     refresh,
-    show: refresh,
+    show() {
+      // What was chosen on another page is out of sight, so nothing may happen to it any more.
+      select([]);
+      anchor = null;
+      refresh();
+    },
     hide: () => select([]),
     query: refresh,
     moveChoice,

@@ -16,11 +16,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId,
     HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsHungAppWindow, IsIconic, IsWindow,
     IsWindowVisible, IsZoomed, KillTimer, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW,
-    SC_MINIMIZE, SET_WINDOW_POS_FLAGS, SIZE_MINIMIZED, SW_RESTORE, SW_SHOW, SW_SHOWNA,
-    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-    SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOWPLACEMENT,
-    WINDOWPOS, WINEVENT_OUTOFCONTEXT, WM_ENDSESSION, WM_NCDESTROY, WM_SIZE, WM_SYSCOMMAND,
-    WM_TIMER, WM_WINDOWPOSCHANGING, WS_EX_TOPMOST,
+    SC_MINIMIZE, SET_WINDOW_POS_FLAGS, SIZE_MINIMIZED, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
+    SetTimer, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOWPLACEMENT, WINDOWPOS,
+    WINEVENT_OUTOFCONTEXT, WM_ENDSESSION, WM_NCDESTROY, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
+    WM_WINDOWPOSCHANGING, WS_EX_TOPMOST,
 };
 use windows::core::HSTRING;
 
@@ -31,12 +31,6 @@ fn handle(window: isize) -> HWND {
 fn is_in_front(window: HWND) -> bool {
     // SAFETY: a plain question.
     unsafe { GetForegroundWindow() == window }
-}
-
-/// Shows the window where it is among the others, without taking the keyboard from anybody.
-pub fn show_quietly(window: isize) {
-    // SAFETY: a window that is gone only gives an error.
-    let _ = unsafe { ShowWindow(handle(window), SW_SHOWNA) };
 }
 
 /// For what goes wrong before there is a window. Waits until it is read.
@@ -278,7 +272,8 @@ impl AtTheBottom {
 
 impl Drop for AtTheBottom {
     fn drop(&mut self) {
-        KEPT.with_borrow_mut(|all| all.retain(|kept| kept.window != self.window));
+        // At the very end of the thread the list may be gone already.
+        let _ = KEPT.try_with(|all| all.borrow_mut().retain(|kept| kept.window != self.window));
         // SAFETY: takes back what `keep` has set up, on the same thread. A window that is gone only gives an error.
         unsafe {
             if !self.hook.is_invalid() {
@@ -299,8 +294,8 @@ unsafe extern "system" fn active_changed(
     _thread: u32,
     _time: u32,
 ) {
-    let all = KEPT.with(|all| all.try_borrow().map(|all| all.clone()).unwrap_or_default());
-    for kept in all {
+    let all = KEPT.try_with(|all| all.try_borrow().map(|all| all.clone()).unwrap_or_default());
+    for kept in all.unwrap_or_default() {
         kept.follow_desktop();
         // The desktop may be raised a moment after it became active.
         // SAFETY: a timer of our own window without a function.

@@ -22,5 +22,4 @@ pub use startup::{Startup, StartupState, startup_programs};
 pub use this_pc::DiaryPc;
 pub use window::{
     AtTheBottom, Bounds, bounds, bring_to_front, on_session_end, pointer, set_bounds, show_error,
-    show_quietly,
 };

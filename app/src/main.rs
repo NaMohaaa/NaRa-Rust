@@ -176,6 +176,7 @@ fn run(place: Place, options: Options) -> tauri::Result<()> {
             code: None, api, ..
         } => api.prevent_exit(),
         RunEvent::Exit => {
+            windows::let_go();
             if let Some(host) = app.try_state::<Arc<Host>>() {
                 host.save();
                 host.start_again_if_asked();

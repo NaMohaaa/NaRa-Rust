@@ -114,6 +114,13 @@ pub fn show_main(host: &Arc<Host>) {
     });
 }
 
+/// Tauri keeps notes of what it has done to a window and hides one again that it does not know to be visible. So it is shown through
+/// Tauri, and only what Tauri cannot do goes to Windows directly.
+fn show(window: &WebviewWindow) {
+    try_to("Restoring a window", window.unminimize());
+    try_to("Showing a window", window.show());
+}
+
 fn reveal_main(host: &Arc<Host>, window: &WebviewWindow) {
     let was_open = host.windows.is_main_open.swap(true, Ordering::AcqRel);
     host.windows
@@ -121,10 +128,9 @@ fn reveal_main(host: &Arc<Host>, window: &WebviewWindow) {
         .store(false, Ordering::Release);
     let Some(id) = number(window) else { return };
     let is_first = !was_open;
+    show(window);
     on_window_thread(host, move |host, _| {
-        if is_first && is_desktop(&host.settings.current()) {
-            native::show_quietly(id);
-        } else {
+        if !(is_first && is_desktop(&host.settings.current())) {
             native::bring_to_front(id);
         }
     });
@@ -267,6 +273,8 @@ fn make_main(host: &Arc<Host>) -> tauri::Result<()> {
         .inner_size(placement::WIDTH, placement::HEIGHT)
         .min_inner_size(least.0, least.1)
         .minimizable(!is_desktop(&settings))
+        // The desktop comes up at sign-in, when the user may be typing somewhere already.
+        .focused(!is_desktop(&settings))
         .build()?;
     if let (Some(id), Some(b)) = (number(&window), bounds) {
         native::set_bounds(id, (b.x, b.y, b.width, b.height));
@@ -316,6 +324,11 @@ fn stay_at_the_bottom(host: &Arc<Host>, wanted: bool) {
             }
         });
     });
+}
+
+/// NaRa ends. Hooks of a thread have to go before the thread does.
+pub fn let_go() {
+    BOTTOM.take();
 }
 
 fn on_main_event(host: &Arc<Host>, event: &WindowEvent) {
@@ -593,6 +606,7 @@ fn reveal_quick(host: &Arc<Host>, window: &WebviewWindow) {
     }
     host.windows.is_quick_open.store(true, Ordering::Release);
     host.tell_quick("summon", ());
+    show(window);
     on_window_thread(host, move |_, _| native::bring_to_front(id));
 }
 

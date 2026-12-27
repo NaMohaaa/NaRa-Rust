@@ -41,6 +41,27 @@ impl Screen {
             * along(self.y, self.height, bounds.y, bounds.height)
     }
 
+    /// Another program can make a window smaller than its user could, and that place is remembered like any other.
+    fn at_least(&self, bounds: Bounds) -> Bounds {
+        let least = |least: f64, most: i32| ((least * self.scale).round() as i32).min(most);
+        let width = bounds.width.max(least(LEAST_WIDTH, self.width));
+        let height = bounds.height.max(least(LEAST_HEIGHT, self.height));
+        // Only what had to grow moves, and only as far as it must to stay on the screen.
+        let along = |place: i32, was: i32, is: i32, start: i32, length: i32| {
+            if is == was {
+                place
+            } else {
+                place.min(start + length - is).max(start)
+            }
+        };
+        Bounds {
+            x: along(bounds.x, bounds.width, width, self.x, self.width),
+            y: along(bounds.y, bounds.height, height, self.y, self.height),
+            width,
+            height,
+        }
+    }
+
     fn center(&self, width: f64, height: f64) -> Bounds {
         let fit = |wanted: f64, most: i32| (wanted.round() as i32).min(most);
         let (width, height) = (fit(width, self.width), fit(height, self.height));
@@ -55,6 +76,16 @@ impl Screen {
 
 /// `current` is the screen with the mouse pointer.
 pub fn place(
+    saved: Option<&WindowPlacement>,
+    screens: &[Screen],
+    current: usize,
+) -> Option<Bounds> {
+    let bounds = place_as_saved(saved, screens, current)?;
+    let on = screens.iter().max_by_key(|s| s.overlap(&bounds))?;
+    Some(on.at_least(bounds))
+}
+
+fn place_as_saved(
     saved: Option<&WindowPlacement>,
     screens: &[Screen],
     current: usize,
@@ -118,6 +149,30 @@ mod tests {
             monitor: Some(monitor.into()),
             dpi: 96,
         }
+    }
+
+    #[test]
+    fn it_never_opens_smaller_than_it_can_be_used() {
+        let tiny = |x, scale| {
+            let place = WindowPlacement {
+                width: 100,
+                height: 100,
+                dpi: (scale * 96.0) as i32,
+                ..saved(x, "A")
+            };
+            super::place(Some(&place), &[screen("A", 0, scale)], 0)
+        };
+        let bounds = |x, y, width, height| {
+            Some(Bounds {
+                x,
+                y,
+                width,
+                height,
+            })
+        };
+        assert_eq!(tiny(20, 1.0), bounds(20, 100, 620, 460));
+        assert_eq!(tiny(1800, 1.5), bounds(990, 100, 930, 690));
+        assert_eq!(tiny(20, 4.0), bounds(0, 0, 1920, 1040));
     }
 
     #[test]

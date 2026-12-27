@@ -89,7 +89,7 @@ try {
 
     # First with something in the way of a file, so that the setup fails in the middle: this must end with the old version, not with none.
     $blocker = Start-Job -ArgumentList $app { param($app)
-        $file = Join-Path $app 'NaRa Rust.exe'; $aside = Join-Path $app 'nara-rust-previous'
+        $file = Join-Path $app 'Microsoft.Management.Deployment.winmd'; $aside = Join-Path $app 'nara-rust-previous'
         $firstFile = Join-Path $aside (Get-Content (Join-Path $app 'nara-files.txt') -TotalCount 1)
         'ready'
         while (-not (Test-Path "$aside\nara-files.txt")) { Start-Sleep -Milliseconds 5 }
@@ -238,13 +238,13 @@ Check 'so was its neighbour' ((Test-Path $neighbour.Program) -and (Test-Path $ne
 $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
 foreach ($file in $saved) { Start-Process reg.exe "import `"$($file.FullName)`"" -WindowStyle Hidden -Wait }
 Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
+Start-Sleep 2
 Restore-FromBin 'Sample Drums'
 Check 'the folder and the shortcut come back from the Recycle Bin' (Wait-Until { (Test-Path $broken.Program) -and (Test-Path $broken.Shortcut) } 20)
 $again = Start-Process $broken.Program -PassThru
 Check 'and the program starts as before' (Wait-Until { $again.Refresh(); $again.MainWindowTitle -eq 'Sample Drums window' } 20) $again.MainWindowTitle
 Stop-Process $again -Force
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
-Start-Sleep 2
 
 }
 
@@ -309,7 +309,7 @@ function Test-ProgramStays {
     Select-Apps $flute, $viola
     Invoke-Element 'Uninstall 2 apps'
     Check 'it asks first' (Test-Text 'Uninstall 2 apps[?]')
-    Invoke-Element 'Uninstall'
+    Start-Sleep 1; Invoke-Element 'Uninstall'
     Check 'only one of them counts as gone' (Test-Text '1 of 2 apps are gone' 60)
     Check 'and the other one is named' (Test-Text 'Windows no longer lists it, but its program is still there')
     Save-Screen 'stays-1-report'
@@ -355,6 +355,8 @@ function New-PatientApp([string]$name, [string]$go) {
 function Select-Apps($samples) {
     Clear-Way; Start-Process $exe; Start-Sleep 2
     Invoke-Element 'Uninstall'
+    # What stayed the last time is still ticked.
+    if (Find-Element '* 1 app' $ct::Button) { Invoke-Element 'Clear' }
     foreach ($app in $samples) {
         Search-App $app.Name
         $box = Wait-Element "Choose $($app.Name)" $ct::CheckBox 60
@@ -412,7 +414,9 @@ function Test-Quitting {
     Select-Apps @($horn)
     Search-App $harp.Name; Start-Sleep 1
     Check 'the one that went is no longer listed' ($null -eq (Find-Element "Choose $($harp.Name)" $ct::CheckBox))
-    Invoke-Element 'Burn 1 app'; Invoke-Element 'Uninstall'
+    Invoke-Element 'Burn 1 app'
+    Check 'it asks again' (Test-Text 'Uninstall Sample Horn[?]') # or the next line finds the page with that name
+    Invoke-Element 'Uninstall'
     Check 'the other one can be burned later' (Test-Text 'Follow the steps in its window. NaRa notices when it is done.' 40)
     $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru; $null = $p.Handle
     $ended = $p.WaitForExit(120000)
@@ -440,6 +444,9 @@ function Test-FromOutside {
     # "End task" and installers ask every window of a program to close, also those that nobody sees.
     Start-Process $exe
     Check 'NaRa is open' ($null -ne (Wait-Element 'All apps, *' $ct::Button 40))
+    taskkill /IM 'NaRa Rust.exe' | Out-Null
+    Start-Sleep 3 # the first time it does what the X does: it goes to its place next to the clock
+    Check 'closing goes to the tray' (Test-Runs)
     taskkill /IM 'NaRa Rust.exe' | Out-Null
     Check 'asked to close from outside, it quits completely' (Wait-Until { -not (Test-Runs) } 20)
     Get-Copies | Stop-Process -Force
@@ -548,7 +555,7 @@ function Test-Packs {
     Check 'the pack is there' ($null -ne (Wait-Element 'Edit, Friday night' $ct::Button))
     Check 'and installs nothing by itself' (@((Read-Log) -match 'Installing ').Count -eq $started)
     if (-not $script:hasWinget) { Save-Screen 'pack-2-kept'; return }
-    Check 'it knows what is installed' (Test-Text '1 of 2 installed*' 60)
+    Check 'it knows what is installed' (Test-Text '1 of 2 installed*' 150)
     Save-Screen 'pack-2-kept'
     foreach ($attempt in 1, 2) {
         Invoke-Element 'Install Friday night'

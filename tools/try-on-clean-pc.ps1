@@ -18,6 +18,8 @@ if ($Other) {
     Start-Process $exe
     Check 'the other NaRa runs' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90)
     $otherLink = $startMenu; $otherData = $data; $before = & $otherFiles
+    # Only one can have Alt+Space, and the windows for it have the same name.
+    $otherExe = $exe; Start-Process $otherExe '--quit'; [void](Wait-Until { -not (Get-Process NaRa -ErrorAction SilentlyContinue) } 20)
     Use-Name 'NaRa Rust'
 }
 Invoke-Setup 'install'
@@ -51,7 +53,9 @@ $p = Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue
 Check 'still running' ($null -ne $p) "$([int]($p.WorkingSet64 / 1MB)) MB"
 Check 'nothing went wrong in the log' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
 
+if ($Other) { Start-Process $otherExe; Check 'both run at the same time' (Wait-Until { (Get-Process NaRa -ErrorAction SilentlyContinue) -and (Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue) } 30); Start-Sleep 5 }
 Invoke-Setup 'upgrade'
+if ($Other) { Check 'the setup leaves the other NaRa open' ($null -ne (Get-Process NaRa -ErrorAction SilentlyContinue)) }
 Check 'upgrade closed the running copy' (-not (Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue))
 $settings = Join-Path $data 'settings.json'
 Check 'settings survive an upgrade' (Test-Path $settings)
@@ -91,7 +95,13 @@ if ($window) {
     [void][Native.Win]::MoveWindow($window, 20, 20, 100, 100, $true); Start-Sleep 1
     [void][Native.Win]::GetWindowRect($window, [ref]$rect)
     $size = "$($rect.Right - $rect.Left) x $($rect.Bottom - $rect.Top)"
-    Check 'smallest window grows with the scaling' (($rect.Right - $rect.Left) -ge [Math]::Min(620 * $dpi / 96, 1000) - 20) $size
+    "note  another program made it $size"
+    Start-Process $exe '--quit'; [void](Wait-Until { -not (Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue) } 20)
+    Start-Process $exe; Start-Sleep 6
+    $window = Get-Process 'NaRa Rust' | Select-Object -First 1 -ExpandProperty MainWindowHandle
+    [void][Native.Win]::GetWindowRect($window, [ref]$rect)
+    $size = "$($rect.Right - $rect.Left) x $($rect.Bottom - $rect.Top)"
+    Check 'however small something made it, it opens in a size that can be used' (($rect.Right - $rect.Left) -ge [Math]::Min(620 * $dpi / 96, 1000) - 20) $size
     Save-Screen '7-smallest'
 }
 # In Arabic, where everything runs from right to left. The setting asks for a restart, so this starts a new copy.
@@ -110,6 +120,7 @@ Check 'and its texts are Arabic' ($letters -gt 20) "$letters texts"
 Check 'nothing went wrong after that either' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
 Copy-Item $log "$Out\nexus.log"
 
+if ($Other) { Copy-Item (Join-Path $otherData 'logs\nexus.log') "$Out\the-other-nara-log.log"; Start-Process $otherExe; Check 'both run at the same time again' (Wait-Until { (Get-Process NaRa -ErrorAction SilentlyContinue) -and (Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue) } 30); Start-Sleep 5; Save-Screen '9-both' }
 $p = Start-Process (Join-Path $app 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES' -PassThru -Wait
 Check 'uninstall leaves no program files' (Wait-Until { -not (Test-Path $app) } 20)
 Check 'uninstall forgets pack files' (-not (Test-Path HKCU:\Software\Classes\NaRaRust.Pack))

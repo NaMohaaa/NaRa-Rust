@@ -408,12 +408,15 @@ mod tests {
 
     #[test]
     fn long_values_are_read_whole() {
-        // The search path of the PC is nearly always longer than the first guess; the user's environment has it at least as text.
-        let key = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
-        let path = Key::open(Hive::LocalMachine, key)
-            .unwrap()
-            .value("Path")
-            .unwrap();
-        assert!(matches!(path, Value::Expandable(_)));
+        // Much longer than the first guess at the space it needs.
+        let user = Hive::CurrentUser;
+        let path = format!(r"Software\NaRa-Rust-Tests long {}", std::process::id());
+        let long = r"%SystemRoot%\folder;".repeat(500);
+        for value in [Value::Expandable(long.clone()), Value::Text(long)] {
+            set_value(user, &path, "Path", &value).unwrap();
+            let read = Key::open(user, &path).unwrap().value("Path");
+            assert!(read.as_ref() == Some(&value));
+        }
+        delete_key(user, &path).unwrap();
     }
 }

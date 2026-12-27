@@ -10,4 +10,4 @@ NaRa asks GitHub once a day whether there is a newer version, which you can swit
 when you ask for it. The pages "Get apps" and "Packs" go online when you open them. Apps you install there come from their makers through the
 Windows Package Manager, under the terms of those makers. NaRa opens no other network connection and collects nothing.
 
-NaRa installs another app only after you confirm it, and changes or removes one only when you tell it to with "Burn it (force uninstall)". Look at the list it shows before you confirm.
+NaRa installs another app only after you confirm it, and changes or removes one only when you tell it to with "Uninstall" or "Burn it (force uninstall)". Look at the list it shows before you confirm.

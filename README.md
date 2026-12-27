@@ -29,4 +29,8 @@ With `NARA_RUST_DATA` set to a folder, NaRa keeps everything there and runs besi
 
 `.\build.ps1 -Installer` runs all tests and makes the setup. It needs Inno Setup 6 and installs nothing.
 
+## License
+
+[MIT](LICENSE), like the C# version. It covers the code and the pictures of NaRa itself, not the libraries it uses and not the names and icons of other apps.
+
 The icons in `app/ui/apps` are trademarks of their owners, and only there to show which app is meant.

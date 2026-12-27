@@ -2,7 +2,7 @@
   Updates NaRa, downloads apps with it one by one and as a pack, force uninstalls sample apps, one by one and several at once, and reads the diary, by clicking through its windows like a user would. Meant for throwaway
   machines (see .github/workflows/build.yml): it stands in for GitHub on this machine, installs a certificate and removes programs.
 #>
-param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Out = 'features')
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Previous, [string]$Out = 'features')
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This is for throwaway machines only.' }
 . "$PSScriptRoot\trial.ps1"
@@ -46,6 +46,20 @@ function Get-Settings { Get-Content (Join-Path $data 'settings.json') -Raw -Enco
 Set-Desktop (Join-Path $env:USERPROFILE (-join [char[]](0x633, 0x637, 0x62D, 0x20, 0x627, 0x644, 0x645, 0x643, 0x62A, 0x628)))
 
 Clear-Way
+# What everybody has now becomes this version, the way its own update does it.
+if ($Previous) {
+    Invoke-Setup 'previous' $Previous
+    Start-Process $exe
+    Check 'the published version runs' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90) (Get-AppVersion)
+    $starts = @((Read-Log) -match 'Rust [\d.]+ started').Count
+    $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru; $null = $p.Handle
+    Check 'it can be updated to this one' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0) "exit $($p.ExitCode)"
+    Check 'which opens by itself' (Wait-Until { @((Read-Log) -match 'Rust [\d.]+ started').Count -gt $starts } 60)
+    Check 'and is complete' ((Get-AppVersion) -eq [regex]::Match($Setup, 'NaRa-Rust-Setup-(.+)\.exe$').Groups[1].Value -and -not (Test-Path (Join-Path $app 'nara-rust-previous'))) (Get-AppVersion)
+    Check 'the shortcuts lead to it' ((Test-Path $startMenu) -and (Test-Path $desktop))
+    Save-Screen 'from-previous'
+    Clear-Way
+}
 Invoke-Setup 'install'
 $first = Get-AppVersion
 Start-Process $exe
@@ -87,6 +101,22 @@ try {
     Check 'NaRa asks for the new version by itself' (Test-Text 'Update NaRa to go on using it*')
     Check 'and offers no way around it' ($null -eq (Find-Element 'Later' $ct::Button) -and $null -ne (Find-Element 'Quit NaRa' $ct::Button))
     Save-Screen 'update-1-found'
+
+    # As the desktop NaRa lies behind the other windows, where nobody would see the question.
+    Set-Setting @{ desktopMode = 'Replace' }
+    Start-Process $exe
+    Check 'the desktop asks for it too' (Test-Text 'Update NaRa to go on using it*')
+    $other = Start-Process notepad -PassThru -WindowStyle Maximized; Start-Sleep 3
+    Start-Process $exe '--search'
+    Check 'a message says why there is no quick search' (Wait-Until { (Read-Log) -match "Announcing $next next to the clock" } 20)
+    Start-Sleep 1; Save-Screen 'update-1-desktop'
+    Check 'which stays away' ($null -eq (Find-Element 'Open an app' $ct::Edit) -and $null -eq (Find-Element 'Open an app' $ct::ComboBox))
+    $focus = try { $ae::FocusedElement.Current.ProcessId } catch { 0 }
+    Check 'and the keyboard does not go to a window that nobody sees' ($focus -notin @(Get-Process 'NaRa Rust' | ForEach-Object Id)) "process $focus"
+    Stop-Process $other -ErrorAction SilentlyContinue
+    Set-Setting @{ desktopMode = 'Supplement' }
+    Start-Process $exe
+    Check 'the next start asks again' (Test-Text 'Update NaRa to go on using it*')
 
     # First with something in the way of a file, so that the setup fails in the middle: this must end with the old version, not with none.
     $blocker = Start-Job -ArgumentList $app { param($app)

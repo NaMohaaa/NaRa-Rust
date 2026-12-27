@@ -2,6 +2,13 @@
 
 NaRa shows the part about a new version before it updates. Write for people who use it, not for people who build it.
 
+## 2.1.0
+
+- **Everybody on the newest version.** From now on, when a new version is ready, a window asks you to update before you go on using NaRa. One click does it, and your settings and favorites stay
+- **Nobody is locked out.** If the update doesn't work, for example without internet, or takes too long, you can go on with the version you have for now
+- **It waits its turn.** While NaRa is installing or uninstalling apps, it finishes that first
+- **Your choice stays.** Whoever switches off *Check for updates* in Settings is not asked
+
 ## 2.0.0
 
 The first public version of NaRa in Rust. It looks and does nearly the same as NaRa in C#, but needs little memory while it waits next to the clock.

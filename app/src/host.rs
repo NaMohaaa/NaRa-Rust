@@ -745,6 +745,7 @@ pub fn ask_for_update(host: &Arc<Host>) {
 /// With a message next to the clock.
 fn announce_update(host: &Arc<Host>, update: &Update) {
     let version = update.version.to_string();
+    log::info(format_args!("Announcing {version} next to the clock"));
     let title = host.language.fill(
         "NaRa {0} is ready",
         &[nara_core::language::Value::Text(&version)],

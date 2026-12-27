@@ -97,7 +97,12 @@ jobs:
           path: next
       - name: Update, download apps and a pack, uninstall, burn, quit, diary
         shell: powershell
-        run: .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Out features
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R NaMohaaa/NaRa-Rust --pattern 'NaRa-Rust-Setup-*.exe' --dir previous
+          $previous = Get-Item previous\*.exe | Select-Object -First 1 -ExpandProperty FullName
+          .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Previous $previous -Out features
       - uses: actions/upload-artifact@v4
         if: always()
         with:

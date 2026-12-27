@@ -2,7 +2,7 @@
 ; so it can be on a PC together with the NaRa written in C# and never touches that one.
 ; Built by build.ps1 -Installer, which passes AppVersion, SourceDir and OutputDir.
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.1.0"
 #endif
 #define Name "NaRa Rust"
 #define Program "NaRa Rust.exe"

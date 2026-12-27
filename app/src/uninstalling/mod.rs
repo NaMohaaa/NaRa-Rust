@@ -371,6 +371,7 @@ pub fn start(host: &Arc<Host>, ids: &[String], is_burning: bool) {
         }
         host.burning.end();
         host.tell("uninstall", ());
+        host.tell_update();
         if has_changed {
             refresh(host, &entries);
         }

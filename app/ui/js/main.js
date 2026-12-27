@@ -16,7 +16,7 @@ import { createStore } from './store.js';
 import { setTexts, T } from './text.js';
 import { dress, names } from './theme.js';
 import { createUninstall, showStep } from './uninstall.js';
-import { listenForUpdates, showUpdate } from './update.js';
+import { insist, listenForUpdates, showUpdate } from './update.js';
 
 const MAKERS = { settings: createSettings, store: createStore, packs: createPacks, diary: createDiary, uninstall: createUninstall };
 const made = new Map();
@@ -270,6 +270,7 @@ async function start() {
   follow();
   if (boot.uninstall) showStep(boot.uninstall);
   else if (boot.update.progress) showUpdate();
+  else insist();
   hear();
 
   addEventListener('keydown', keys);

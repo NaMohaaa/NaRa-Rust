@@ -19,7 +19,7 @@ use nara_core::packs::{PackCollector, PackLibrary};
 use nara_core::search::Index;
 use nara_core::storage::{Backups, Paths, SettingsService};
 use nara_core::store::StoreQueue;
-use nara_core::updates::{Feed, Monitor, UpdateService, Version};
+use nara_core::updates::{Feed, Monitor, Update, UpdateService, Version};
 use nara_core::{Cancellation, lock, log};
 use nara_windows::discovery::{self, DiskProbe};
 use nara_windows::icons::IconService;
@@ -303,6 +303,10 @@ impl Host {
         self.catalog.load_cache();
         lock(&self.state).known = self.catalog.current();
         self.listen();
+        if self.can_update() {
+            // Before there is a window: what it shows depends on this.
+            self.monitor.restore();
+        }
         tray::create(self, app);
         hotkey::apply(self);
         let settings = self.settings.current();
@@ -314,7 +318,6 @@ impl Host {
         desktop_fire::apply(self);
         self.later("backup", Duration::from_secs(30), back_up);
         if self.can_update() {
-            self.beside(|host| host.monitor.restore());
             self.later("updates", nara_core::updates::FIRST_LOOK, look_for_updates);
         }
         self.beside(move |host| scanning::rescan(host, false));
@@ -377,6 +380,7 @@ impl Host {
         let me = on(self);
         self.queue.on_finish(move |jobs| {
             if let Some(host) = me.upgrade() {
+                host.tell_update();
                 let jobs = Arc::clone(jobs);
                 host.beside(move |host| scanning::on_downloads_finished(host, &jobs));
             }
@@ -384,7 +388,7 @@ impl Host {
         let me = on(self);
         self.monitor.on_change(move || {
             if let Some(host) = me.upgrade() {
-                host.tell("update", crate::commands::updates::shown(&host));
+                host.tell_update();
             }
         });
     }
@@ -480,6 +484,9 @@ impl Host {
         }
         if before.update_check && !now.update_check {
             self.monitor.forget();
+        } else if now.update_check && !before.update_check {
+            // One that is known already is required from now on.
+            self.tell_update();
         }
         if before.without_notes() != now.without_notes() {
             self.tell("settings", crate::commands::settings::shown(self));
@@ -529,12 +536,31 @@ impl Host {
         is_installed(&own_folder())
     }
 
+    /// Until the update is installed there is nothing but the question for it. What is being installed or uninstalled comes first, and
+    /// a copy that cannot replace itself only hears of new versions.
+    pub fn is_update_required(&self) -> bool {
+        self.monitor.required().is_some()
+            && !self.queue.is_busy()
+            && !self.burning.is_busy()
+            && self.can_update()
+    }
+
+    /// For the page: what it says about updates may be different now.
+    pub fn tell_update(&self) {
+        self.tell("update", crate::commands::updates::shown(self));
+    }
+
     /// The setup has started NaRa again. One that is still newer than this version was not installed.
     pub fn report_update(self: &Arc<Self>) {
+        let has_failed = self.updates.has_newer_setup();
+        if has_failed {
+            // Asking for the same at once would lead round in a circle.
+            self.monitor.excuse();
+        }
         windows::show_main(self);
         let version = VERSION.to_string();
         let values = [nara_core::language::Value::Text(&version)];
-        if self.updates.has_newer_setup() {
+        if has_failed {
             let text =
                 "The update didn't finish. This is still version {0}, with everything as it was.";
             self.announce(Kind::Error, &self.language.fill(text, &values));
@@ -695,12 +721,29 @@ fn look_for_updates(host: &Arc<Host>) {
     host.later("updates", nara_core::updates::LOOK_EVERY, look_for_updates);
     // Not at the start: the setup that brought this version may still be running then.
     host.updates.remove_old_files();
-    if !host.monitor.check_if_due(&Cancellation::default()) || windows::is_main_visible(host) {
+    // As the desktop it lies behind everything else, so being open does not mean being seen.
+    let is_seen = windows::is_main_visible(host) && !windows::is_desktop(&host.settings.current());
+    if !host.monitor.check_if_due(&Cancellation::default()) || is_seen {
         return;
     }
-    let Some(update) = host.monitor.take_announcement() else {
-        return;
-    };
+    if let Some(update) = host.monitor.take_announcement() {
+        announce_update(host, &update);
+    }
+}
+
+/// Instead of what the user wanted from NaRa while it has to be updated first.
+pub fn ask_for_update(host: &Arc<Host>) {
+    // The page may not know it yet, and would not say why nothing happens.
+    host.tell_update();
+    let is_behind = windows::is_main_visible(host) && windows::is_desktop(&host.settings.current());
+    match host.monitor.required() {
+        Some(update) if is_behind => announce_update(host, &update),
+        _ => windows::show_main(host),
+    }
+}
+
+/// With a message next to the clock.
+fn announce_update(host: &Arc<Host>, update: &Update) {
     let version = update.version.to_string();
     let title = host.language.fill(
         "NaRa {0} is ready",

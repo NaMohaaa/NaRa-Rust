@@ -481,6 +481,70 @@ fn each_version_is_announced_once() {
 }
 
 #[test]
+fn nara_cannot_be_used_without_an_update_that_was_found() {
+    let world = World::new();
+    assert!(world.monitor.required().is_none());
+    world.answer(found);
+    world.check_if_due();
+    assert_eq!(*world.monitor.required().unwrap(), update("1.2.0"));
+
+    // The next start knows it before it asks GitHub.
+    let again = monitor(&world.source, &world.settings, &world.now);
+    again.restore();
+    assert_eq!(*again.required().unwrap(), update("1.2.0"));
+
+    // It was withdrawn.
+    world.answer(|| Ok(None));
+    world.later(DAY);
+    world.check_if_due();
+    assert!(world.monitor.required().is_none());
+}
+
+#[test]
+fn an_update_that_failed_locks_nobody_out() {
+    let world = World::new();
+    world.answer(found);
+    world.check_if_due();
+    let seen = world.watch();
+    world.monitor.excuse();
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    assert!(world.monitor.required().is_none());
+    assert!(world.found().is_some(), "it is still offered");
+
+    // For a day, whatever is asked and answered meanwhile. After a wrong file NaRa forgets the update and soon finds it again.
+    world.monitor.forget();
+    assert!(world.pass(HOUR) > 0);
+    assert_eq!(world.found(), Some(update("1.2.0")));
+    assert!(world.monitor.required().is_none());
+    world.later(DAY);
+    assert!(world.monitor.required().is_some());
+
+    // Another version may work.
+    world.monitor.excuse();
+    world.answer(|| Ok(Some(update("1.3.0"))));
+    world.check_now();
+    assert_eq!(*world.monitor.required().unwrap(), update("1.3.0"));
+
+    // Without an update there is nothing to excuse.
+    world.monitor.forget();
+    world.monitor.excuse();
+    world.check_now();
+    assert!(world.monitor.required().is_some());
+}
+
+#[test]
+fn whoever_switched_the_checks_off_decides_by_themselves() {
+    let world = World::new();
+    world.settings.update(|s| s.update_check = false);
+    world.answer(found);
+    world.check_now();
+    assert!(world.found().is_some());
+    assert!(world.monitor.required().is_none());
+    world.settings.update(|s| s.update_check = true);
+    assert!(world.monitor.required().is_some());
+}
+
+#[test]
 fn after_the_switch_was_off_the_next_check_does_not_wait_a_day() {
     let world = World::new();
     world.answer(found);

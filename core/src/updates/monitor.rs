@@ -38,6 +38,8 @@ struct State {
     error: Option<UpdateError>,
     /// When the last check failed, and how many seconds to wait after that.
     failed: Option<(Moment, i64)>,
+    /// The version that could not be installed, and when. For a day NaRa can be used without it, or until its next start.
+    excused: Option<(Version, Moment)>,
 }
 
 /// Knows whether an update is waiting and when to ask again. Listeners are called on whichever thread did the work.
@@ -78,6 +80,34 @@ impl Monitor {
 
     pub fn found(&self) -> Option<Arc<Update>> {
         lock(&self.state).found.clone()
+    }
+
+    /// The update that NaRa cannot be used without. None for whoever has switched the checks off: they decide by themselves.
+    pub fn required(&self) -> Option<Arc<Update>> {
+        if !self.settings.current().update_check {
+            return None;
+        }
+        let now = (self.clock)();
+        let state = lock(&self.state);
+        let found = state.found.as_ref()?;
+        let is_excused = state.excused.is_some_and(|(version, at)| {
+            version == found.version && (now - at).abs().whole_seconds() < CHECK_EVERY
+        });
+        (!is_excused).then(|| Arc::clone(found))
+    }
+
+    /// Lets the user go on without the update. Only after it has failed: nobody may be locked out by a missing connection, a full
+    /// drive or a virus scanner.
+    pub fn excuse(&self) {
+        let now = (self.clock)();
+        {
+            let mut state = lock(&self.state);
+            let Some(version) = state.found.as_ref().map(|found| found.version) else {
+                return;
+            };
+            state.excused = Some((version, now));
+        }
+        self.tell();
     }
 
     pub fn error(&self) -> Option<UpdateError> {
@@ -206,10 +236,14 @@ impl Monitor {
                     return false;
                 }
                 let name = update.as_ref().map(|u| u.version.to_string());
-                *lock(&self.state) = State {
-                    found: update.map(Arc::new),
-                    ..State::default()
-                };
+                {
+                    let mut state = lock(&self.state);
+                    *state = State {
+                        found: update.map(Arc::new),
+                        excused: state.excused,
+                        ..State::default()
+                    };
+                }
                 let now = (self.clock)();
                 self.settings.update(|s| s.last_update_check = Some(now));
                 let news = name.as_deref().unwrap_or("nothing newer");

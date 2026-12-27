@@ -255,7 +255,7 @@ export function createSettings() {
       onOff('\uE8A5', T('Show manuals, web links and uninstallers'), '', 'showHelpers'),
       lookFold),
     section(T('Updates'),
-      onOff('\uE895', T('Check for updates'), T('Asks GitHub once a day if there is a newer NaRa. Nothing about you or your apps is sent.'), 'updateCheck'),
+      onOff('\uE895', T('Check for updates'), T('Asks GitHub once a day if there is a newer NaRa, which you then have to install to go on. Nothing about you or your apps is sent.'), 'updateCheck'),
       updateCard()),
     section(T('Your data'),
       backup,

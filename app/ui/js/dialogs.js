@@ -12,6 +12,11 @@ let closed = 0;
 
 export const isDialogOpen = () => all.length > 0;
 
+/** What waits for its turn, once no dialog is open. A moment later, because one question often follows another. */
+let next = null;
+export const whenFree = (work) => (next = work);
+const free = () => setTimeout(() => !all.length && next?.(), 250);
+
 /** Everything behind a dialog is out of reach, also the title bar. So it brings one of its own: the window can always be moved away. */
 let makeBar = null;
 export const setBar = (make) => (makeBar = make);
@@ -24,10 +29,11 @@ export const setBar = (make) => (makeBar = make);
  * - `isSafe`: Enter closes it instead of going on.
  * - `isDanger`: the button that goes on is red.
  * - `isBetterNot`: the bright button is the one that does not go on.
+ * - `isFirm`: Escape does nothing, because the last button does more than close it.
  * - `width`: in pixels.
  * - `onConfirm`, `onOther`: may return false (or a promise of it) to keep it open.
  * - `onClose`: may return false to keep it open.
- * - `focus`: what gets the keyboard first.
+ * - `focus`: what gets the keyboard first. With `false`, no button does.
  * - `isOnTop`: it does not wait, but opens in front of the other one.
  *
  * `done` on the result is a promise of whether it went on.
@@ -59,6 +65,7 @@ export function open(options) {
     const below = all.at(-1);
     if (below && !below.element.contains(document.activeElement)) below.element.focus();
     finish(answer);
+    if (!all.length) free();
   };
   const ask = async (work, answer) => {
     if (dialog.isBusy) return;
@@ -70,6 +77,7 @@ export function open(options) {
   dialog.close = end;
   dialog.confirm = () => ask(dialog.options.onConfirm, true);
   dialog.cancel = () => ask(dialog.options.onClose, false);
+  const escape = () => dialog.options.cancel && !dialog.options.isFirm && dialog.cancel();
 
   const button = (role, words, kind, work, isOff) =>
     words && h(`button${kind}`, { onclick: work, disabled: !!isOff, data: { role } }, words);
@@ -109,7 +117,7 @@ export function open(options) {
   dialog.focus = () => {
     const { focus, isSafe } = dialog.options;
     const safe = buttons.lastElementChild;
-    const first = focus ?? (isSafe ? safe : dialog.main?.disabled === false ? dialog.main : safe);
+    const first = focus === false ? element : focus ?? (isSafe ? safe : dialog.main?.disabled === false ? dialog.main : safe);
     (first ?? element).focus?.();
   };
 
@@ -117,13 +125,13 @@ export function open(options) {
   document.body.append(element);
   element.addEventListener('cancel', (event) => {
     event.preventDefault();
-    if (dialog.options.cancel) dialog.cancel();
+    escape();
   });
   element.addEventListener('keydown', (event) => {
     event.stopPropagation();
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (dialog.options.cancel) dialog.cancel();
+      escape();
       return;
     }
     const isField = event.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=range])');

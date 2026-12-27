@@ -560,6 +560,9 @@ pub fn show_quick(host: &Arc<Host>) {
     if host.is_quitting() {
         return;
     }
+    if host.is_update_required() {
+        return crate::host::ask_for_update(host);
+    }
     host.schedule.cancel("forget-quick");
     host.beside(|host| {
         let _turn = lock(&host.windows.turn);

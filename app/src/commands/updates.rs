@@ -19,6 +19,8 @@ pub struct Shown {
     status: String,
     is_checking: bool,
     can_install: bool,
+    /// NaRa cannot be used until it is installed.
+    is_required: bool,
     found: Option<Found>,
     /// While one is on its way.
     progress: Option<Progress>,
@@ -50,6 +52,7 @@ pub fn shown(host: &Host) -> Shown {
         status: host.monitor.status(host.language),
         is_checking: host.monitor.is_checking(),
         can_install: host.can_update(),
+        is_required: host.is_update_required(),
         found: host.monitor.found().map(|update| Found {
             version: update.version.to_string(),
             notes: update.notes.clone(),
@@ -135,6 +138,8 @@ fn install(host: &Arc<Host>, update: &Update, cancellation: &Cancellation) -> Re
 
 fn show_error(host: &Arc<Host>, error: UpdateError, was_installing: bool, is_closed: bool) {
     if error.is_outdated() {
+        // Should GitHub offer the same again in half an hour, it would not work then either.
+        host.monitor.excuse();
         host.monitor.forget();
     }
     let text = if was_installing {
@@ -206,6 +211,9 @@ commands! {
             work.cancel();
         }
     }
+
+    /// It did not work, and the user wants to go on with this version for now.
+    fn update_excuse(host) { host.monitor.excuse(); }
 
     fn open_download_page(host) { actions::open_link(host, &FEED.download_page()); }
 

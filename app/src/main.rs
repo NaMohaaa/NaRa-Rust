@@ -165,6 +165,7 @@ fn run(place: Place, options: Options) -> tauri::Result<()> {
             updates::check_updates,
             updates::update_now,
             updates::update_stop,
+            updates::update_excuse,
             updates::open_download_page,
             updates::open_source_page,
             data::export_data,

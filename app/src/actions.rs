@@ -1,6 +1,6 @@
 //! What the user can do with apps, wherever it was asked for: in the window, in the quick search or next to the clock.
 
-use crate::host::{Host, open_folder};
+use crate::host::{Host, ask_for_update, open_folder};
 use crate::notices::Kind;
 use crate::{scanning, windows};
 use nara_core::language::Value;
@@ -18,6 +18,10 @@ const STORE_ON_THE_WEB: &str = "https://apps.microsoft.com/detail/";
 
 /// Waits until Windows is done with it, also with a question to the user.
 pub fn launch(host: &Arc<Host>, id: &str, as_admin: bool) {
+    // From the tray or the quick search. The window asks for the update.
+    if host.is_update_required() {
+        return ask_for_update(host);
+    }
     let app = host.with_app(id, |app| {
         (app.name().to_owned(), app.launch(), app.user.always_admin)
     });
@@ -181,6 +185,9 @@ pub fn add_manual(
 
 /// Files from Explorer, dropped on the window.
 pub fn add_dropped(host: &Arc<Host>, paths: &[String]) {
+    if host.is_update_required() {
+        return ask_for_update(host);
+    }
     if let Some(pack) = paths.iter().find(|path| packs::is_pack(path)) {
         return windows::open_pack(host, pack);
     }

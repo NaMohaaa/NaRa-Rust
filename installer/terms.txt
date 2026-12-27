@@ -6,8 +6,8 @@ using it.
 NaRa contains components of others: libraries written in Rust, the Windows Package Manager interface and Inno Setup. They have terms of their own, which apply to those components and protect their makers in the same
 way. They are in THIRD-PARTY-NOTICES.txt in the program folder. By installing NaRa you accept them.
 
-NaRa asks GitHub once a day whether there is a newer version, which you can switch off in Settings. It downloads an update only
-when you ask for it. The pages "Get apps" and "Packs" go online when you open them. Apps you install there come from their makers through the
+NaRa asks GitHub once a day whether there is a newer version, which you can switch off in Settings. When there
+is one, you have to install it before you go on using NaRa, unless that fails. It downloads an update only when you ask for it. The pages "Get apps" and "Packs" go online when you open them. Apps you install there come from their makers through the
 Windows Package Manager, under the terms of those makers. NaRa opens no other network connection and collects nothing.
 
 NaRa installs another app only after you confirm it, and changes or removes one only when you tell it to with "Uninstall" or "Burn it (force uninstall)". Look at the list it shows before you confirm.

@@ -45,7 +45,7 @@ there for now. Turning that protection off for one app is not worth it.
 **Is it safe?** The message means "few people have this file yet", not "this is a virus". Every build is scanned with Windows Defender and
 stops if that finds anything. Each release lists the SHA-256 of its setup: compare it with `Get-FileHash` in PowerShell.
 
-**Update:** NaRa tells you when a new version is ready. One click installs it, and your settings stay.
+**Update:** when a new version is ready, NaRa asks you to install it before you go on. One click does it, and your settings stay. If it doesn't work, for example without internet, you can go on with the version you have. Whoever switches off *Check for updates* in Settings is not asked.
 **Uninstall:** in Windows Settings, like any other app.
 
 If something is wrong, [open an issue](https://github.com/NaMohaaa/NaRa-Rust/issues) and describe what you did. The log is in `%LOCALAPPDATA%\NaRa Rust\logs`;

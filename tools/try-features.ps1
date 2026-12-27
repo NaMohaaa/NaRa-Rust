@@ -84,7 +84,8 @@ try {
 
     Clear-Way; Start-Process $exe '--settings'; Start-Sleep 3
     Invoke-Element 'Check for updates now'
-    Check 'the sidebar offers the new version' ($null -ne (Wait-Element "Update to $next" $ct::Button))
+    Check 'NaRa asks for the new version by itself' (Test-Text 'Update NaRa to go on using it*')
+    Check 'and offers no way around it' ($null -eq (Find-Element 'Later' $ct::Button) -and $null -ne (Find-Element 'Quit NaRa' $ct::Button))
     Save-Screen 'update-1-found'
 
     # First with something in the way of a file, so that the setup fails in the middle: this must end with the old version, not with none.
@@ -102,13 +103,13 @@ try {
     }
     [void](Wait-Until { (Receive-Job $blocker -Keep) -contains 'ready' } 30)
     $starts = @((Read-Log) -match 'Rust [\d.]+ started').Count
-    Invoke-Element "Update to $next"; Start-Sleep 1; Save-Screen 'update-2-window'
     Check 'the window says what is new' (Test-Text '*Something new*')
     Invoke-Element 'Update now'
     Check 'a failed update brings the old version back' (Wait-Until { @((Read-Log) -match 'Rust [\d.]+ started').Count -gt $starts } 120) ((Receive-Job $blocker -Keep) -join ', ')
     Check 'and it is the old one' ((Get-AppVersion) -eq $first) (Get-AppVersion)
     Check 'with nothing left lying around' (-not (Test-Path (Join-Path $app 'nara-rust-previous')))
     Check 'and NaRa says so' (Test-Text "The update didn't finish*")
+    Check 'it can be used without the update that failed' ($null -ne (Wait-Element "Update to $next" $ct::Button) -and -not (Find-Element 'Update now' $ct::Button))
     Save-Screen 'update-3-failed'
 
     $starts = @((Read-Log) -match 'Rust [\d.]+ started').Count
@@ -438,6 +439,8 @@ function Test-Quitting {
     Check 'it asks again' (Test-Text 'Uninstall Sample Horn[?]') # or the next line finds the page with that name
     Invoke-Element 'Uninstall'
     Check 'the other one can be burned later' (Test-Text 'Follow the steps in its window. NaRa notices when it is done.' 40)
+    # The version from the other trial is newer than this one, and NaRa would ask for it.
+    Remove-Item (Join-Path $data 'updates\release.json') -ErrorAction SilentlyContinue
     $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru; $null = $p.Handle
     $ended = $p.WaitForExit(120000)
     Check 'the setup does not wait for an answer' ($ended -and $p.ExitCode -eq 0) "ended $ended, exit $($p.ExitCode)"

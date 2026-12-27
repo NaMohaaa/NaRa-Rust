@@ -44,6 +44,11 @@ fn is_in_front(window: HWND) -> bool {
     unsafe { GetForegroundWindow() == window }
 }
 
+/// Whether this is the window the user works in, wherever in it the keyboard is.
+pub fn is_active(window: isize) -> bool {
+    is_in_front(handle(window))
+}
+
 /// For what goes wrong before there is a window. Waits until it is read.
 pub fn show_error(title: &str, text: &str) {
     let (title, text) = (HSTRING::from(title), HSTRING::from(text));

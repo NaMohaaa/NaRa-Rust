@@ -31,6 +31,8 @@ const MAIN_STAYS: Duration = Duration::from_secs(20);
 const QUICK_STAYS: Duration = Duration::from_secs(60);
 /// A page that says nothing for so long is shown as it is.
 const PATIENCE: Duration = Duration::from_secs(4);
+/// The keyboard usually comes back by itself within a twentieth of a second.
+const KEYBOARD_AWAY: Duration = Duration::from_millis(250);
 
 /// What the thread of the windows does not have to be asked for.
 #[derive(Default)]
@@ -43,6 +45,8 @@ pub struct Windows {
     /// Somebody asked for it while it was on its way, or on its way out.
     is_main_wanted: AtomicBool,
     is_main_minimized: AtomicBool,
+    /// The page gets what is typed.
+    has_keyboard: AtomicBool,
     is_quick_open: AtomicBool,
     /// The quick search was closed because another window came to the front. A click on the tray does that too.
     quick_closed: AtomicU64,
@@ -386,7 +390,15 @@ fn on_main_event(host: &Arc<Host>, event: &WindowEvent) {
                 host.tell("maximized", window.is_maximized().unwrap_or_default());
             });
         }
-        WindowEvent::Focused(is_focused) => host.tell("focused", is_focused),
+        WindowEvent::Focused(is_focused) => {
+            host.tell("focused", is_focused);
+            host.windows
+                .has_keyboard
+                .store(*is_focused, Ordering::Release);
+            if !is_focused {
+                host.later("keyboard", KEYBOARD_AWAY, take_keyboard_back);
+            }
+        }
         WindowEvent::DragDrop(drag) => match drag {
             DragDropEvent::Enter { paths, .. } => host.tell("drag", !paths.is_empty()),
             DragDropEvent::Leave => host.tell("drag", false),
@@ -401,6 +413,20 @@ fn on_main_event(host: &Arc<Host>, event: &WindowEvent) {
             _ => {}
         },
         _ => {}
+    }
+}
+
+/// When a screen reader or another helper presses something in the page, WebView2 gives the keyboard to an inner window of its own.
+/// Now and then it stays there: NaRa is in front, but nothing that is typed arrives.
+fn take_keyboard_back(host: &Arc<Host>) {
+    let Some(window) = window(host, MAIN) else {
+        return;
+    };
+    let is_active = is_main_visible(host) && number(&window).is_some_and(native::is_active);
+    if is_active && !host.windows.has_keyboard.load(Ordering::Acquire) {
+        log::info("Took the keyboard back");
+        let page: &tauri::Webview = window.as_ref();
+        try_to("Taking the keyboard back", page.set_focus());
     }
 }
 

@@ -9,6 +9,7 @@ NaRa shows the part about a new version before it updates. Write for people who 
 - **It waits its turn.** While NaRa is installing or uninstalling apps, it finishes that first
 - **Your choice stays.** Whoever switches off *Check for updates* in Settings is not asked
 - Installing a pack asks sooner, and shows that it is working when Windows takes its time
+- Typing no longer stops working now and then when a screen reader or voice control presses something in NaRa
 
 ## 2.0.0
 

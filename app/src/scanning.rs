@@ -106,6 +106,8 @@ fn take_over(host: &Arc<Host>, change: &CatalogChange) {
             .or_default() += 1;
     }
     host.library.reconcile(&change.catalog.entries);
+    // What WinGet said about them before is no longer true.
+    host.shop.is_outdated();
     // An updated app gets a new icon file as well, which leaves its old one behind.
     if !change.removed.is_empty() || !change.updated.is_empty() {
         let library = host.library.data();

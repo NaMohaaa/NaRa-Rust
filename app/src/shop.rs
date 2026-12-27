@@ -31,6 +31,8 @@ struct Known {
     /// When the question of that answer was asked, and when something was last installed: an answer from before that is no longer true.
     began: Option<Instant>,
     outdated: Option<Instant>,
+    /// What that question was about.
+    latest: HashSet<String>,
     /// What the user has seen of an app before saying yes.
     details: HashMap<String, StoreDetails>,
     /// What was fetched since NaRa started, in this order.
@@ -134,7 +136,7 @@ impl Shop {
     fn is_fresh_about<'a>(&self, mut ids: impl Iterator<Item = &'a str>) -> bool {
         let known = lock(&self.known);
         known.is_fresh()
-            && ids.all(|id| store_page(id).is_some() || known.asked.contains(&lower(id)))
+            && ids.all(|id| store_page(id).is_some() || known.latest.contains(&lower(id)))
     }
 
     pub fn is_outdated(&self) {
@@ -230,7 +232,8 @@ impl Host {
             for id in &ids {
                 known.found.remove(&lower(id));
             }
-            known.asked.extend(seen);
+            known.asked.extend(seen.iter().cloned());
+            known.latest = seen;
             known.refreshed = Some(Instant::now());
             known.began = Some(began);
         }
@@ -387,7 +390,8 @@ mod tests {
         let shop = Shop::default();
         let answer = |began| {
             let mut known = lock(&shop.known);
-            known.asked.insert("maker.app".to_owned());
+            known.asked.insert("maker.searched".to_owned());
+            known.latest = HashSet::from(["maker.app".to_owned()]);
             known.refreshed = Some(Instant::now());
             known.began = Some(began);
         };
@@ -396,6 +400,8 @@ mod tests {
         answer(before);
         assert!(shop.is_fresh_about(["Maker.App"].into_iter()));
         assert!(!shop.is_fresh_about(["Maker.App", "Maker.Other"].into_iter()));
+        // Known from a search at some time, which says nothing about now.
+        assert!(!shop.is_fresh_about(["Maker.Searched"].into_iter()));
 
         std::thread::sleep(Duration::from_millis(2));
         shop.is_outdated();

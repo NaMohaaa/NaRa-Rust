@@ -1,8 +1,8 @@
 // Packs: sets of apps that are installed in one go.
 
 import { call } from './bridge.js';
-import { field, notice, open, question, textbox } from './dialogs.js';
-import { calmly, glyph, h, keyed, put, say } from './dom.js';
+import { field, isDialogOpen, notice, open, question, textbox } from './dialogs.js';
+import { calmly, glyph, h, keyed, put, say, wait } from './dom.js';
 import { installQuestion, itemIcon } from './items.js';
 import { emptyPage } from './library.js';
 import { colorChoice, glyphChoice } from './look.js';
@@ -128,7 +128,12 @@ export function createPacks() {
     if (asking.has(pack.id)) return;
     asking.add(pack.id);
     draw();
-    const missing = await busy(call('pack_missing', { id: pack.id }));
+    let missing;
+    // Another pack, or a change to one, may ask something first. After that the answer can be a different one.
+    do {
+      while (isDialogOpen()) await wait(250);
+      missing = await busy(call('pack_missing', { id: pack.id }));
+    } while (isDialogOpen());
     asking.delete(pack.id);
     draw();
     if (!missing) return;

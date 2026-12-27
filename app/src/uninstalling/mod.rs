@@ -342,16 +342,18 @@ pub fn start(host: &Arc<Host>, ids: &[String], is_burning: bool) {
         Some(false) => return host.tell("uninstall", host.burning.current()),
         None => return host.tell("open-update", ()),
     }
-    let ids = ids.to_vec();
+    let (ids, asked) = (ids.to_vec(), ids.len());
     host.beside(move |host| {
         let session = Session { host, language: host.language };
         let mut entries: Vec<(AppEntry, String)> = Vec::new();
         for id in ids {
             entries.extend(host.with_app(&id, |app| (app.entry.clone(), app.name().to_owned())));
         }
+        log::info(format_args!("Asked to uninstall {} of {asked} apps", entries.len()));
         let mut has_changed = false;
         let work = AssertUnwindSafe(|| match entries.as_slice() {
-            [] => {}
+            // It went while its menu was open. Whoever presses a button hears what became of it.
+            [] => host.fail(session.text("What you chose is no longer on this PC.")),
             [(entry, name)] if is_burning => one::run(&session, entry, name, &mut has_changed),
             _ => many::run(&session, &entries, is_burning, &mut has_changed),
         });

@@ -19,7 +19,7 @@ export function closeMenus(from = 0) {
   });
   if (from === 0 && closed.length) {
     removeEventListener('pointerdown', outside, true);
-    removeEventListener('blur', leave);
+    removeEventListener('blur', away);
     removeEventListener('resize', leave);
     removeEventListener('wheel', outside, true);
     // Back to where the menu was called.
@@ -29,6 +29,17 @@ export function closeMenus(from = 0) {
 }
 
 const leave = () => closeMenus();
+
+/** In milliseconds. */
+const BACK_BY_THEN = 250;
+
+/**
+ * Who presses an entry with a screen reader or by voice takes the keyboard away from the page for a moment, before the press arrives.
+ * So the menu closes only when the user has really gone to another window.
+ */
+function away() {
+  setTimeout(() => document.hasFocus() || closeMenus(), BACK_BY_THEN);
+}
 
 function outside(event) {
   if (!open.some(({ element }) => element.contains(event.target))) closeMenus();
@@ -143,7 +154,7 @@ export function show(entries, where, level = 0) {
   if (level === 0) {
     addEventListener('pointerdown', outside, true);
     addEventListener('wheel', outside, true);
-    addEventListener('blur', leave);
+    addEventListener('blur', away);
     addEventListener('resize', leave);
   }
   open[level] = { element, before };

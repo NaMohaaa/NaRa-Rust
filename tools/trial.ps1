@@ -46,6 +46,8 @@ Add-Type -Namespace Native -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr context);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder name, int size);
 [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr wParam, System.IntPtr lParam);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern System.IntPtr FindWindowEx(System.IntPtr parent, System.IntPtr after, string name, string title);
+public static System.IntPtr Inside(System.IntPtr parent, string name) { return FindWindowEx(parent, System.IntPtr.Zero, name, null); }
 [DllImport("user32.dll")] static extern bool EnumWindows(Each each, System.IntPtr value);
 [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
 delegate bool Each(System.IntPtr window, System.IntPtr value);

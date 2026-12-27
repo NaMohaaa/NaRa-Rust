@@ -2,7 +2,7 @@
 
 A separate version of [NaRa](https://github.com/NaMohaaa/NEXUS), the app launcher for Windows, written in Rust.
 
-**State: finished and tried on one PC, not published.** The NaRa that everybody uses is the C# version; it stays as it is and keeps getting
+**State: finished, tried on one PC and on throwaway machines, not published.** The NaRa that everybody uses is the C# version; it stays as it is and keeps getting
 its own updates. Nothing in this project changes it, and this version never touches its files or settings.
 
 - [What "the same" means](docs/PARITY-CONTRACT.md): what this version must do exactly like the C# one, and how that is checked.
@@ -14,6 +14,11 @@ its own updates. Nothing in this project changes it, and this version never touc
 
 `core/` holds the rules, without a window and without the Windows API. `windows/` finds, starts and removes real apps. `app/` is the window: `app/src` in Rust, `app/ui` its pages. `compare/` asks the C# version. `installer/` is the setup, and
 `tools/notices.mjs` collects the licences of all libraries.
+
+## Is it safe?
+
+Every build is scanned with Windows Defender and stops if that finds anything. The setup is not signed, though, so Windows would still say
+"Windows protected your PC" to whoever downloads it: that means "few people have this file yet", not "this is a virus".
 
 ## Build it
 

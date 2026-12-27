@@ -116,7 +116,8 @@ Check 'starts in Arabic' (Wait-Until { @((Read-Log) -match 'Rust [\d.]+ started'
 Start-Sleep 4; Save-Screen '8-arabic'
 Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '8-arabic-settings'
 $main = Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty MainWindowHandle
-$letters = if ($main) { @([System.Windows.Automation.AutomationElement]::FromHandle($main).FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match "[\u0600-\u06FF]" }).Count } else { 0 }
+# The first question only wakes the part of a page that answers such questions.
+[void](Wait-Until { $script:letters = if ($main) { @([System.Windows.Automation.AutomationElement]::FromHandle($main).FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match "[\u0600-\u06FF]" }).Count } else { 0 }; $script:letters -gt 20 } 20)
 Check 'and its texts are Arabic' ($letters -gt 20) "$letters texts"
 Check 'nothing went wrong after that either' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
 Copy-Item $log "$Out\nexus.log"

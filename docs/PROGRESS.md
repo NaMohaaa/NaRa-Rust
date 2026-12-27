@@ -204,8 +204,26 @@ Different on purpose:
 - It looks for updates by itself only when its setup installed it. There is no release yet.
 - Without WebView2 it says so and ends. Windows 11 always has it.
 
+## Trials on throwaway machines
+
+Every push to a branch `trial/…` builds the setup, has Windows Defender look at it, and uses it on fresh machines of GitHub (`tools/try-*.ps1`), by clicking
+like a user: Windows Server 2022 (built like Windows 10, without Mica), Windows Server 2025 and Windows 11 on ARM. Installing, updating with a failure in the middle
+and without, installing from another language, beside the C# NaRa, uninstalling and burning sample apps one by one and four at once, undoing it from the Recycle
+Bin, an uninstaller that gives up, quitting in the middle by every way there is, and the diary.
+
+What only these trials found:
+
+- The setup had another name than the one the updater looks for, so NaRa could never have updated itself.
+- Asked to close by another program, NaRa stayed half alive.
+- Up to Windows 10 the picture decoder and the thread of the icons waited for each other. After two such pictures no icon came any more.
+- Without Mica the window was see-through and could not be read. It is solid there now.
+- The diary did not say which apps NaRa itself had installed.
+- A window that another program had made tiny came back tiny.
+- Install buttons could be pressed where nothing can be installed yet.
+- A screen reader, or any program that presses a menu entry for somebody, takes the keyboard away for a moment. NaRa took that for leaving and closed
+  the menu before the press arrived.
+
 Not tried:
 
-- The setup is built and was never run. A real app was never uninstalled or installed through the new window; the parts behind it have their own tests with
-  made-up apps, and the dialogs were shown with made-up steps.
-- Several monitors with different scaling, the four high-contrast themes of Windows (one was imitated), and a screen reader.
+- Refusing Windows' question for administrator rights, a drive without a Recycle Bin, and pulling the plug while files are being moved.
+- Several monitors with different scaling, and listening to it with a screen reader.

@@ -233,7 +233,8 @@ fn builder<'a>(
             NAME
         })
         .decorations(false)
-        .shadow(true)
+        // The blur of older versions of Windows fills the room of the shadow as well, which looks like a dark frame.
+        .shadow(native::has_mica() || !is_clear)
         .transparent(is_clear)
         .visible(false)
         .theme(theme(&settings))

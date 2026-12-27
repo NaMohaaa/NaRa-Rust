@@ -52,8 +52,9 @@ internal static partial class Data
                     using var packs = new PackLibrary(paths);
                     var backup = new BackupService(paths, settings, library, packs: packs);
                     var (settingsBefore, libraryBefore, packsBefore) = (Say(settings.Current)!.ToJsonString(options), Say(library.Data)!.ToJsonString(options), Say(packs.Packs)!.ToJsonString(options));
-                    var review = backup.Review(file).Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
-                    backup.Import(file);
+                    var import = backup.Review(file, []);
+                    var review = import.Commands.Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
+                    backup.Import(import);
                     Ask("import", new[] { settingsBefore, libraryBefore, File.ReadAllText(file), packsBefore }, new { error = (string?)null, review, settings = Say(settings.Current), library = Say(library.Data), packs = Say(packs.Packs) });
                 }
                 if (Real("diary.json") is { } diary)
@@ -125,25 +126,12 @@ internal static partial class Data
                     string? error = null;
                     try
                     {
-                        review = backup.Review(path).Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
-                        backup.Import(path);
+                        var import = backup.Review(path, []);
+                        review = import.Commands.Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
+                        backup.Import(import);
                     }
                     catch (InvalidDataException ex) { error = ex.Message; }
                     var (settingsAfter, libraryAfter) = (Say(settings.Current), Say(library.Data));
-                    if (error is null)
-                    {
-                        // The Rust version shows what will be stored, and the C# version what is in the file. So it is asked about the cleaned one.
-                        var cleaned = JsonNode.Parse(export)!;
-                        (cleaned["settings"], cleaned["library"]) = (settingsAfter!.DeepClone(), libraryAfter!.DeepClone());
-                        settings.Dispose();
-                        library.Dispose();
-                        File.WriteAllText(path, cleaned.ToJsonString(options));
-                        File.WriteAllText(paths.Settings, mySettings);
-                        File.WriteAllText(paths.Library, myLibrary);
-                        using var settingsBefore = new SettingsService(paths);
-                        using var libraryBefore = new LibraryService(paths);
-                        review = new BackupService(paths, settingsBefore, libraryBefore).Review(path).Select(c => new object?[] { c.AppId, c.Name, c.Command, c.AsAdmin }).ToArray();
-                    }
                     Ask("import", new[] { mySettings, myLibrary, export, minePacks }, new { error, review, settings = settingsAfter, library = libraryAfter, packs = Say(packs.Packs) });
                 }
 

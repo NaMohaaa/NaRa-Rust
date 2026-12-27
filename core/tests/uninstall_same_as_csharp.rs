@@ -316,120 +316,22 @@ fn whole(q: &Value) -> Value {
     json!([answers, batches])
 }
 
-// ---- Where this version is more careful on purpose -----------------------------------------------
-
-/// The position of an answer in the list that `whole` makes for each app.
-const RECORDS: usize = 3;
-const OTHERS: usize = 12;
-const TOGETHER: usize = 13;
-const NAMESAKE: usize = 14;
-const LEFT: [usize; 2] = [15, 16];
-
-/// The C# version keeps "C:\PROGRA~1" in the uninstallers of other apps, starts any address, offers program files that lie in the
-/// folder of another app, and takes an uninstaller for its own that lies in the folder of an app further down. Anything else that
-/// differs is a mistake.
-fn is_more_careful(rule: &str, asked: &Value, theirs: &Value, ours: &Value) -> bool {
-    match rule {
-        "command" => {
-            let is_address = theirs[0][2] == true && !text(&theirs[0][0]).starts_with("steam:");
-            is_address && ours == &json!([null, theirs[1], theirs[2]])
-        }
-        "pc" => {
-            let apps = |answer: &Value| list(&answer[0], |app| list(app, Value::clone));
-            let (theirs_apps, ours_apps) = (apps(theirs), apps(ours));
-            let is_changed = |(a, b): (&Vec<Value>, &Vec<Value>)| {
-                a[RECORDS] != b[RECORDS] || a[NAMESAKE] != b[NAMESAKE] && b[NAMESAKE].is_null()
-            };
-            if theirs_apps.iter().zip(&ours_apps).any(is_changed) {
-                // Then nearly everything follows from it, but only records may be missing, and only in favour of other apps.
-                return asked["facts"]["entries"].as_array().unwrap().len() > 1
-                    && theirs_apps.iter().zip(&ours_apps).all(|(a, b)| {
-                        let (a, b) = (
-                            list(&a[RECORDS], Value::clone),
-                            list(&b[RECORDS], Value::clone),
-                        );
-                        a.is_empty() || b.iter().all(|key| a.contains(key))
-                    });
-            }
-            theirs[1] == ours[1]
-                && theirs_apps.iter().zip(&ours_apps).all(|(a, b)| {
-                    let is_seen = a[OTHERS] != b[OTHERS];
-                    a.iter().zip(b).enumerate().all(|(i, (a, b))| match i {
-                        OTHERS => {
-                            let ours = list(b, Value::to_string);
-                            let long =
-                                |o: &Value| o.to_string().replace("PROGRA~1", "Program Files");
-                            list(a, long).iter().all(|o| ours.contains(o))
-                        }
-                        TOGETHER => {
-                            let theirs = list(a, Value::clone);
-                            a == b
-                                || is_seen
-                                    && list(b, Value::clone).iter().all(|n| theirs.contains(n))
-                        }
-                        _ if LEFT.contains(&i) => a == b || is_less(a, b, is_seen),
-                        _ => a == b,
-                    })
-                })
-        }
-        _ => false,
-    }
-}
-
-/// Only things that the C# version offers too, and none ticked that it does not tick. A file or folder that is missing has its
-/// note; anything else may be missing only because another app was seen to use it (`is_seen`).
-fn is_less(theirs: &Value, ours: &Value, is_seen: bool) -> bool {
-    let mut left = list(&ours[0], Value::clone).into_iter().peekable();
-    let mut notes = list(&theirs[1], Value::clone);
-    for item in list(&theirs[0], Value::clone) {
-        let is_it = |our: &Value| {
-            let is_ticked = item[3] == true || our[3] == false;
-            is_ticked && [0, 1, 2, 4, 5].iter().all(|&i| our[i] == item[i])
-        };
-        if left.next_if(is_it).is_some() {
-            continue;
-        }
-        if ["ProgramFile", "InstallFolder"].contains(&text(&item[0])) {
-            let why = |why| {
-                json!(format!(
-                    "{} is left alone: other {why} too.",
-                    text(&item[1])
-                ))
-            };
-            let reasons = [
-                why("programs use that folder"),
-                why("apps are started with it"),
-            ];
-            let found = list(&ours[1], Value::clone);
-            let Some(note) = reasons.into_iter().find(|n| found.contains(n)) else {
-                return false;
-            };
-            notes.push(note);
-        } else if !is_seen {
-            return false;
-        }
-    }
-    left.next().is_none() && notes == list(&ours[1], Value::clone)
-}
-
 #[test]
-fn every_answer_is_the_same_or_more_careful() {
+fn every_answer_is_the_same() {
     let kept_here = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/recorded/uninstall.jsonl"
     );
     let file = std::env::var("NARA_RECORDED_UNINSTALL").unwrap_or(kept_here.into());
     let recording = std::fs::read_to_string(file).unwrap();
-    let mut counts: BTreeMap<String, (u32, u32, u32)> = BTreeMap::new();
+    let mut counts: BTreeMap<String, (u32, u32)> = BTreeMap::new();
     for line in recording.lines() {
         let [rule, asked, expected]: [Value; 3] = serde_json::from_str(line).unwrap();
         let rule = text(&rule);
         let count = counts.entry(rule.to_owned()).or_default();
         count.0 += 1;
         let found = answer(rule, &asked);
-        if found != expected && is_more_careful(rule, &asked, &expected, &found) {
-            count.2 += 1;
-        } else if found != expected {
+        if found != expected {
             count.1 += 1;
             if let Ok(file) = std::env::var("NARA_DIFFERENCES") {
                 use std::io::Write;
@@ -445,9 +347,9 @@ fn every_answer_is_the_same_or_more_careful() {
             }
         }
     }
-    for (rule, (all, wrong, careful)) in &counts {
-        println!("{rule}: {all} compared, {wrong} wrong, {careful} more careful");
+    for (rule, (all, wrong)) in &counts {
+        println!("{rule}: {all} compared, {wrong} wrong");
     }
     assert!(counts.len() > 15);
-    assert!(counts.values().all(|(_, wrong, _)| *wrong == 0));
+    assert!(counts.values().all(|(_, wrong)| *wrong == 0));
 }

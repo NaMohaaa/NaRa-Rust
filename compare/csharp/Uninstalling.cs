@@ -31,6 +31,7 @@ internal static class Uninstalling
         public List<string> Paths = [], Keys = [], Links = [];
         public Dictionary<string, string> Long = [], Real = [];
         public bool Exists(string path) => Paths.Any(p => PathRules.SamePath(p, path) || PathRules.IsUnder(p, path));
+        public bool IsFile(string path) => Paths.Any(p => PathRules.SamePath(p, path)) && !Paths.Any(p => PathRules.IsUnder(p, path));
         public bool IsOnFixedDrive(string path) => "CD".Contains(char.ToUpperInvariant(path[0]));
         public string LongPath(string path) => Long.FirstOrDefault(l => path.StartsWith(l.Key, StringComparison.OrdinalIgnoreCase)) is { Key: { } key, Value: var value } ? value + path[key.Length..] : path;
         public string? RealPath(string path) => Real.FirstOrDefault(r => r.Key.Equals(path, StringComparison.OrdinalIgnoreCase)).Value ?? path;

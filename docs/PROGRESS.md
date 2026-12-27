@@ -1,5 +1,8 @@
 # What is ported
 
+The C# version 1.3.1 has every repair that was found while this version was made, and the same new things on its pages. "Different on purpose"
+below names what still differs. On the developer's PC both find the same 272 apps in the same 730 places, equal in every field.
+
 | Part of the C# version | Here | State |
 |---|---|---|
 | `Nexus.Core/Search` | `core/src/search` | Done, 2026-12-26 |
@@ -51,9 +54,7 @@ pages come from reading the C# code; where a comparison says something else, the
 
 Different on purpose:
 
-- An Epic file that is JSON but no object is skipped. The C# version loses all games of that scan.
 - A Steam file nested deeper than 64 levels is refused, so that no file can exhaust the stack.
-- Names longer than 2,000 bytes are not cleaned. The C# version needs a minute for a program that calls itself 30,000 dashes.
 - In patterns "ſ" counts as "s"; vowel signs that some Indian scripts write beside a letter, Roman numerals such as "Ⅱ" and letters beyond
   U+FFFF belong to a word; and a search that needs more than a million steps, in texts of 60,000 characters or more, finds nothing.
 
@@ -75,19 +76,11 @@ Different on purpose:
 
 Different on purpose:
 
-- What an import would start is shown as it will be stored. The C# version shows what is in the file, so a space in front of
-  `\\server\icon.ico` hides that icon from its user, and so does a path that begins with a %variable%. Signs that look like
-  a space count as one here, and each part of a long command is shortened by itself, in its middle, with the number of signs left out.
-- It is shown at the app that will have it, even if the file only has an old id of that app and another name for it.
-- What was reviewed is what is imported, even if the file changes in between.
-- An import with more than a million values is refused.
 - A save first swaps in the new file and then makes the one before it the `.bak`. If that is not possible, it stays as `.old`, which is read
   before the `.bak`. A locked `.bak` that was needed at the start is kept as `.bak.unread`.
 - A file with the same name twice in one object is read, and the last one counts. The C# version gives up on it when it also needs a repair.
 - Half of a character written as an escape ("\ud800") makes the whole file damaged, and 128 nested levels are allowed instead of 64.
 - Letters are written as they are and not as escapes. Both versions read both.
-- The backup made just now is never the one that is deleted because there are too many. The C# version deletes it at once if the clock was
-  ahead for a while and enough backups have later dates.
 - The folder of the data, sorting names in the way of the Windows language, and recognizing NaRa's own programs come with the Windows part. The
   Rust version gets a folder of its own, so that it can never change the files of the C# version.
 
@@ -105,28 +98,24 @@ Different on purpose:
 
 Different on purpose:
 
-- A user can have more than 200 packs. The C# version saves them, and drops the newest at the next start.
-- A name of nothing but signs that nobody can see, such as U+3164, counts as no name.
-- A line of an unknown kind, written as a number, is left out. The C# version keeps the number and has no text for it.
 - A startup entry that Windows names twice counts once. "Today" and "a week" go by the date, also on the day the clocks change.
 
 ## Store, updates and uninstalling
 
 - The C# tests of the three pass under the same names. `core/tests/uninstall_same_as_csharp.rs` compares 21 kinds of answers; for uninstalling
   `compare/csharp` makes whole PCs with apps, records, shortcuts, links, 8.3 names and folders of other makers, before and after an uninstaller ran.
-- Before the repairs below: about 34,000 such PCs and 660,000 other answers, **no difference**. 8 of 9 mistakes planted on purpose were caught.
-- Three reviews then found 17 mistakes that both versions share or that a comparison cannot see, all fixed here, each with a test. So the two
-  now differ on purpose. The test knows these differences by name and fails for any other: 56,000 new PCs (seeds 911 to 938) gave none.
-  **The C# version still has these mistakes.**
+- About 34,000 such PCs and 660,000 other answers, **no difference**. 8 of 9 mistakes planted on purpose were caught.
+- Three reviews then found 17 mistakes that both versions shared or that a comparison cannot see, all fixed, each with a test. The C# version has
+  the same repairs since its version 1.3.1. After that: 6,000 new PCs and 126,396 other answers (seed 78), **no difference**.
 
-Different on purpose, because the C# version could remove too much:
+What the reviews made more careful, in both versions:
 
 - The uninstaller of an app that lies in a folder further down ("Suite\Other\uninstall.exe") is not taken for that of a program in "Suite".
   If its maker forbids removal, that still counts for both.
 - Uninstallers of other apps protect their folder also when Windows knows them as "C:\PROGRA~1\…".
 - A program without a folder of its own is not offered when it lies in the folder of another installation, such as "C:\msys64".
 - A folder is never offered as a program file.
-- A record can only start a program that is there, or an address of a known launcher such as `steam:`. The C# version opens any address.
+- A record can only start a program that is there, or an address of a known launcher such as `steam:`.
 - A folder that cannot be listed counts as one that may hold work, so it is not ticked. Commands of more than 32,767 characters count as none.
 
 Different on purpose in the store and the updates:
@@ -145,7 +134,7 @@ Different on purpose in the store and the updates:
   for each of them. The icons were compared one by one.
 - 156 tests work with real shortcuts, folders, registry keys, icons, the Recycle Bin and a web server of their own, all below folders and keys made for
   the test. Two more go online when asked to (`-- --ignored`).
-- Three reviews (safety, removing, going online) found 21 mistakes, all fixed. The first three below are in the C# version too.
+- Three reviews (safety, removing, going online) found 21 mistakes, all fixed. The first three below are fixed in the C# version too, since 1.3.1.
 
 Different on purpose:
 
@@ -200,7 +189,7 @@ How it is made:
 - Everything that begins something the setup of an update would break off asks `Host::unless_updating` first, and the setup starts only when nothing is on
   its way.
 
-New here, not in the C# version:
+New here, and in the C# version since 1.3.1:
 
 - Home begins with the hearth: five flames, and in words how hard the PC works, if the living fire is on.
 - Tiles light up in the colour of their icon.

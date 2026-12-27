@@ -19,10 +19,8 @@ pub use clock::clock_time;
 pub use com::{Apartment, on_shell_thread};
 pub(crate) use com::{KeepMta, on_plain_thread};
 pub(crate) use event::{Event, MOST_AT_ONCE, wait_for_any};
-pub(crate) use files::{
-    FileOperation, Watcher, can_add_to, can_move_away, is_gone_for_good, is_there, plain_path,
-};
-pub use files::{never_ask_for_disks, real_path};
+pub(crate) use files::{FileOperation, Watcher, can_add_to, can_move_away, is_there, plain_path};
+pub use files::{is_gone_for_good, never_ask_for_disks, real_path};
 pub use folders::{Folder, expand_guid_prefix, system_folder};
 pub(crate) use folders::{distinct, path_of};
 pub use items::ItemList;

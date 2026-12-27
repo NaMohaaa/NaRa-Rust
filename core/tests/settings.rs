@@ -10,7 +10,7 @@ use nara_core::library::LibraryService;
 use nara_core::model::{
     Hotkey, Moment, Settings, SortMode, Source, Sources, Theme, WindowPlacement, parts,
 };
-use nara_core::storage::Backups;
+use nara_core::storage::{Backups, SettingsService};
 use std::fs::{self, File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
@@ -757,4 +757,55 @@ fn a_locked_older_version_does_not_stop_saving() {
     service.update(|s| s.rescan_minutes = 40);
     drop(service);
     assert_eq!(json(&older)["rescanMinutes"], 32);
+}
+
+fn wanted(text: &str) -> serde_json::Map<String, serde_json::Value> {
+    serde_json::from_str(text).unwrap()
+}
+
+#[test]
+fn a_page_changes_what_it_names_and_nothing_else() {
+    let data = TestData::new();
+    let service = SettingsService::open(data.paths.settings());
+    let before = Settings::clone(&service.current());
+    service.change(&wanted(
+        r##"{"theme":"Light","sidebarColor":"#112233","closeToTray":false}"##,
+    ));
+    let now = Settings::clone(&service.current());
+    assert_eq!(now.theme, Theme::Light);
+    assert_eq!(now.sidebar_color.as_deref(), Some("#112233"));
+    assert!(!now.close_to_tray);
+    let same = Settings {
+        theme: before.theme,
+        sidebar_color: before.sidebar_color.clone(),
+        close_to_tray: before.close_to_tray,
+        ..now
+    };
+    assert_eq!(same, before);
+    service.change(&wanted(r#"{"sidebarColor":null}"#));
+    assert_eq!(service.current().sidebar_color, None);
+}
+
+#[test]
+fn a_page_cannot_change_what_means_nothing_or_is_not_for_it() {
+    let data = TestData::new();
+    let service = SettingsService::open(data.paths.settings());
+    let before = service.current();
+    for text in [
+        r#"{"theme":"Rainbow"}"#,
+        r#"{"theme":7}"#,
+        r#"{"closeToTray":"yes"}"#,
+        r#"{"accent":null}"#,
+        r#"{"accent":"url(x)"}"#,
+        r#"{"headingColor":["red"]}"#,
+        r#"{"unheardOf":true}"#,
+        // What NaRa notes down for itself, and what has a command of its own.
+        r#"{"firstRunDone":true}"#,
+        r#"{"startWithWindows":true}"#,
+        r#"{"extraFolders":["C:\\"]}"#,
+        r#"{"schema":99}"#,
+    ] {
+        service.change(&wanted(text));
+        assert_eq!(service.current(), before, "{text}");
+    }
 }

@@ -1,11 +1,16 @@
 use super::document::Document;
+use super::reading::Reader;
 use crate::chars;
 use crate::library::rules::{hex_color, unique_by};
+use crate::log;
 use crate::model::{Hotkey, Settings, WindowPlacement};
 use crate::sync::{Listeners, Shared, lock};
 use crate::updates::Version;
+use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+type Object = serde_json::Map<String, Value>;
 
 const LONGEST_RESCAN: i32 = 7 * 24 * 60;
 
@@ -59,6 +64,12 @@ impl SettingsService {
         self.listeners.tell(|| self.current.get());
     }
 
+    /// Takes over what a page wants, by the names of the file. What means nothing stays as it is, and what NaRa notes down for itself
+    /// is not for pages at all.
+    pub fn change(&self, wanted: &Object) {
+        self.update(|settings| *settings = merged(settings, wanted));
+    }
+
     pub fn flush(&self) {
         self.file.flush();
     }
@@ -67,6 +78,62 @@ impl SettingsService {
     pub fn close(&self) {
         self.file.close();
     }
+}
+
+/// The settings that somebody else may change.
+const OPEN: [&str; 29] = [
+    "language",
+    "theme",
+    "accent",
+    "sidebarColor",
+    "headingColor",
+    "backdrop",
+    "animations",
+    "iconScale",
+    "layout",
+    "sort",
+    "hiddenParts",
+    "flameFollowsPc",
+    "flameOnDesktop",
+    "gridClick",
+    "hotkeyEnabled",
+    "hotkey",
+    "hotkeyAction",
+    "startMinimized",
+    "closeToTray",
+    "minimizeToTray",
+    "hideAfterLaunch",
+    "desktopMode",
+    "watchForChanges",
+    "rescanMinutes",
+    "sources",
+    "showHelpers",
+    "showSystemTools",
+    "notifyNewApps",
+    "updateCheck",
+];
+
+fn merged(current: &Settings, wanted: &Object) -> Settings {
+    let Ok(Value::Object(mut all)) = serde_json::to_value(current) else {
+        return current.clone();
+    };
+    for (name, value) in wanted {
+        let is_color = matches!(name.as_str(), "sidebarColor" | "headingColor");
+        let fits = if is_color {
+            value.is_null() || value.is_string()
+        } else {
+            // The same kind of value as there is now.
+            let is_known = OPEN.contains(&name.as_str());
+            let now = all.get(name).filter(|_| is_known);
+            now.is_some_and(|now| std::mem::discriminant(now) == std::mem::discriminant(value))
+        };
+        if fits {
+            all.insert(name.clone(), value.clone());
+        } else {
+            log::warn(format_args!("A page wants to change the setting {name:?}"));
+        }
+    }
+    Reader::default().settings(&all, current)
 }
 
 pub(super) fn sanitize(s: Settings, fallback: &Settings) -> Settings {

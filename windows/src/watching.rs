@@ -19,7 +19,7 @@ use windows::ApplicationModel::{
     PackageUpdatingEventArgs,
 };
 use windows::Foundation::TypedEventHandler;
-use windows::core::{Ref, Result};
+use windows::core::{AgileReference, Ref, Result};
 
 /// Tells which sources should be looked at again. Runs on a thread of the watcher.
 type Tell = dyn Fn(Sources) + Send + Sync;
@@ -377,7 +377,8 @@ impl Watch for KeyWatch {
 
 /// Store apps that were installed, updated or removed.
 struct Packages {
-    catalog: PackageCatalog,
+    /// It may be let go on another thread than the one that made it.
+    catalog: AgileReference<PackageCatalog>,
     installing: i64,
     uninstalling: i64,
     updating: i64,
@@ -410,17 +411,20 @@ impl Packages {
                 .PackageUninstalling(&when_complete!(PackageUninstallingEventArgs))?,
             updating: catalog.PackageUpdating(&when_complete!(PackageUpdatingEventArgs))?,
             changing: catalog.PackageStatusChanged(&changed)?,
-            catalog,
+            catalog: AgileReference::new(&catalog)?,
         })
     }
 }
 
 impl Drop for Packages {
     fn drop(&mut self) {
-        let _ = self.catalog.RemovePackageInstalling(self.installing);
-        let _ = self.catalog.RemovePackageUninstalling(self.uninstalling);
-        let _ = self.catalog.RemovePackageUpdating(self.updating);
-        let _ = self.catalog.RemovePackageStatusChanged(self.changing);
+        let Ok(catalog) = self.catalog.resolve() else {
+            return;
+        };
+        let _ = catalog.RemovePackageInstalling(self.installing);
+        let _ = catalog.RemovePackageUninstalling(self.uninstalling);
+        let _ = catalog.RemovePackageUpdating(self.updating);
+        let _ = catalog.RemovePackageStatusChanged(self.changing);
     }
 }
 

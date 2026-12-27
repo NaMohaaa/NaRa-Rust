@@ -6,8 +6,8 @@ use std::thread;
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, FindWindowW, GWL_STYLE, GetWindowLongW, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
-    WM_COMMAND, WS_VISIBLE,
+    FindWindowExW, FindWindowW, GA_ROOT, GWL_STYLE, GetAncestor, GetWindowLongW, SMTO_ABORTIFHUNG,
+    SendMessageTimeoutW, WM_COMMAND, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -82,6 +82,12 @@ fn icon_view() -> Option<HWND> {
         let first = child(None, None, w!("WorkerW"));
         std::iter::successors(first, next).find_map(|worker| child(Some(worker), None, VIEW))
     })
+}
+
+/// The window that is the desktop, with its icons in it.
+pub(super) fn host() -> Option<HWND> {
+    // SAFETY: a plain question.
+    unsafe { GetAncestor(icon_view()?, GA_ROOT) }.into()
 }
 
 /// `None` when Explorer does not run, or builds its desktop differently.

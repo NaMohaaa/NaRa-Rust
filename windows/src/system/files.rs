@@ -42,7 +42,7 @@ pub(crate) fn is_there(path: &str) -> bool {
 }
 
 /// Not there, although its drive is. A program on a drive that was pulled out is not gone.
-pub(crate) fn is_gone_for_good(path: &str) -> bool {
+pub fn is_gone_for_good(path: &str) -> bool {
     let has_drive = || match path.get(..3) {
         Some(root) if root.ends_with(":\\") => Path::new(root).is_dir(),
         _ => false,

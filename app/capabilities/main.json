@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The pages hear about changes. Everything else goes through NaRa's own commands, which check what they are given.",
+  "windows": ["main", "quick"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

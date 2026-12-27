@@ -1,4 +1,6 @@
 /target/
 /trial/gen/
+/app/gen/
+/app/Microsoft.Management.Deployment.winmd
 *.pdb
 /scan*.json

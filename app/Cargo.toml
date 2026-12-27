@@ -1,0 +1,27 @@
+[package]
+name = "nara"
+version = "2.0.0"
+description = "All your Windows apps in one place"
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "nara-rust"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+nara-core = { path = "../core" }
+nara-windows = { path = "../windows" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = ["custom-protocol", "tray-icon"] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-single-instance = "2.5"
+time = "0.3.55"
+
+[lints]
+workspace = true

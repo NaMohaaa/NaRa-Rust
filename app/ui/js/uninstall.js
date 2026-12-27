@@ -118,6 +118,9 @@ export function uninstallApps(ids, burn) {
 
 const MOST_POINTS = 128;
 const FRAME = 33;
+/** In milliseconds. What the uninstalling has to say does not wait any longer for a picture. */
+const PATIENCE = 3000;
+const inTime = (work) => Promise.race([work, new Promise((_, stop) => setTimeout(() => stop(new Error('Too late')), PATIENCE))]);
 
 /** The icon of an app that lies there until it is lit, burns while the work goes on, and is ash after `finish`. */
 class Burning {
@@ -133,7 +136,7 @@ class Burning {
     const known = looks(id);
     const name = known?.name ?? '';
     try {
-      brush.drawImage(await (known?.picture ?? pictureOf(known)), 0, 0, side, side);
+      brush.drawImage(await inTime(known?.picture ?? pictureOf(known)), 0, 0, side, side);
     } catch {
       // An app without a picture is shown as its first letter, so that is what burns.
       brush.fillStyle = plateColor(name);

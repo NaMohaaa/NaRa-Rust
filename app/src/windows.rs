@@ -187,8 +187,21 @@ fn theme(settings: &Settings) -> Option<tauri::Theme> {
 
 const CLEAR: Color = Color(0, 0, 0, 0);
 
+/// What lies behind the window on this PC: nobody can read words on a window that is only see-through.
+fn backdrop(settings: &Settings) -> Backdrop {
+    backdrop_with(settings.backdrop, native::has_mica())
+}
+
+fn backdrop_with(wanted: Backdrop, has_mica: bool) -> Backdrop {
+    if wanted == Backdrop::Mica && !has_mica {
+        Backdrop::Solid
+    } else {
+        wanted
+    }
+}
+
 fn effects(settings: &Settings, is_quick: bool) -> Option<WindowEffectsConfig> {
-    let effect = match (settings.backdrop, is_quick) {
+    let effect = match (backdrop(settings), is_quick) {
         (Backdrop::Solid, _) => return None,
         (Backdrop::Mica, false) => Effect::Tabbed,
         (Backdrop::Acrylic, _) | (Backdrop::Mica, true) => Effect::Acrylic,
@@ -516,8 +529,8 @@ pub fn dress(host: &Arc<Host>, before: &Settings) {
         if before.theme != now.theme {
             try_to("Setting the theme", window.set_theme(theme(&now)));
         }
-        let had = before.backdrop != Backdrop::Solid;
-        let has = now.backdrop != Backdrop::Solid;
+        let had = backdrop(before) != Backdrop::Solid;
+        let has = backdrop(&now) != Backdrop::Solid;
         if had != has {
             // Whether something shines through is decided when a window is made.
             if label == QUICK {
@@ -673,5 +686,18 @@ pub fn frame(host: &Arc<Host>, action: Frame) {
                 },
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_is_solid_where_windows_has_no_mica() {
+        assert_eq!(backdrop_with(Backdrop::Mica, false), Backdrop::Solid);
+        assert_eq!(backdrop_with(Backdrop::Mica, true), Backdrop::Mica);
+        assert_eq!(backdrop_with(Backdrop::Acrylic, false), Backdrop::Acrylic);
+        assert_eq!(backdrop_with(Backdrop::Solid, true), Backdrop::Solid);
     }
 }

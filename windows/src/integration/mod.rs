@@ -12,7 +12,7 @@ mod tests;
 mod this_pc;
 mod window;
 
-pub use accent::accent_color;
+pub use accent::{accent_color, has_mica};
 pub use balloon::Balloons;
 pub use desktop_flame::{DesktopFlame, FlameEntry, FlameEvent, FlameSetup};
 pub use desktop_icons::{are_desktop_icons_visible, show_desktop_icons};

@@ -23,6 +23,7 @@ export const setBar = (make) => (makeBar = make);
  * - `confirm`, `other`, `cancel`: the words on its buttons. Those without words are not there.
  * - `isSafe`: Enter closes it instead of going on.
  * - `isDanger`: the button that goes on is red.
+ * - `isBetterNot`: the bright button is the one that does not go on.
  * - `width`: in pixels.
  * - `onConfirm`, `onOther`: may return false (or a promise of it) to keep it open.
  * - `onClose`: may return false to keep it open.
@@ -85,8 +86,8 @@ export function open(options) {
     title.textContent = now.title;
     if (isNew) put(content, now.body);
     element.style.setProperty('--width', `${now.width ?? 440}px`);
-    const main = button('main', now.confirm, now.isDanger ? '.danger' : '.accent', dialog.confirm, now.isOff);
-    const cancel = button('cancel', now.cancel, '', dialog.cancel);
+    const main = button('main', now.confirm, now.isDanger ? '.danger' : now.isBetterNot ? '' : '.accent', dialog.confirm, now.isOff);
+    const cancel = button('cancel', now.cancel, now.isBetterNot ? '.accent' : '', dialog.cancel);
     put(buttons, now.aside, button('other', now.other, '', async () => {
       if ((await now.onOther?.()) !== false) end(false);
     }), main, cancel);

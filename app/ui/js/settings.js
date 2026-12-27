@@ -223,7 +223,8 @@ export function createSettings() {
       color('\uE8A0', T('Sidebar color'), T('Home, Favorites, collections and categories on the left.'), 'sidebarColor', 'Default', null, T('sidebar color')),
       color('\uE8D2', T('Heading color'), T("Page and section titles. To color a single app's name, right-click the app."), 'headingColor', 'Default', null, T('heading color')),
       row('\uE71D', T('Sidebar and home page'), T('Choose which categories, collections and pages to show.'), h('button', { onclick: chooseParts }, T('Choose…'))),
-      choice('\uEF1F', T('Window material'), T('Mica picks up your wallpaper once and costs nothing. Acrylic blurs what is behind the window. Solid is plain.'), 'backdrop',
+      choice('\uEF1F', T('Window material'), state.shown.hasMica ? T('Mica picks up your wallpaper once and costs nothing. Acrylic blurs what is behind the window. Solid is plain.')
+        : T('Mica needs Windows 11, so it looks like Solid on this PC. Acrylic blurs what is behind the window. Solid is plain.'), 'backdrop',
         [['Mica', T('Mica')], ['Acrylic', T('Acrylic blur')], ['Solid', T('Solid')]]),
       choice('\uE91B', T('Icon size'), '', 'iconScale', [['Small', T('Small')], ['Medium', T('Medium')], ['Large', T('Large')]]),
       onOff('\uE945', T('Animations'), T('Stays off while animation effects are off in Windows.'), 'animations'),

@@ -111,6 +111,7 @@ jobs:
       matrix:
         include:
           - { os: windows-2025, culture: ar-SA, other: true } # next to the NaRa in C#
+          - { os: windows-2022, culture: en-US }              # has no Mica, like Windows 10
           - { os: windows-11-arm, culture: de-DE }            # runs the x64 program through emulation
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

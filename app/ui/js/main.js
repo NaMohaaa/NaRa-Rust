@@ -173,7 +173,7 @@ async function askToQuit([isInstalling, isUninstalling, startsAgain]) {
   ].filter(Boolean);
   const cancel = text.length > 1 ? T('Cancel') : isInstalling ? T('Keep installing') : T('Keep uninstalling');
   // In front of the dialog of what is being uninstalled, which is there as long as that takes.
-  if (await question(T('Quit NaRa now?'), text, T('Quit NaRa'), { cancel, isSafe: true, isOnTop: true })) call('quit_anyway', { startsAgain });
+  if (await question(T('Quit NaRa now?'), text, T('Quit NaRa'), { cancel, isSafe: true, isBetterNot: true, isOnTop: true })) call('quit_anyway', { startsAgain });
   isAsking = false;
 }
 

@@ -2,6 +2,7 @@
 
 use crate::host::Host;
 use nara_core::chars::{lower, same_ignoring_case};
+use nara_core::diary::DiaryKind;
 use nara_core::discovery::NameKey;
 use nara_core::language::Value;
 use nara_core::packs::{Pack, PackApp};
@@ -71,6 +72,15 @@ pub struct Item {
     pub app: Option<String>,
     /// WinGet no longer has it.
     pub is_gone: bool,
+}
+
+/// The diary says who it was. A scan may find the app before its setup has ended, so this counts from the moment it begins.
+fn is_own_work(state: &JobState) -> bool {
+    matches!(
+        state,
+        JobState::Running(StoreProgress::Installing | StoreProgress::Finishing)
+            | JobState::Ended(StoreResult::Installed { .. }, _)
+    )
 }
 
 impl Shop {
@@ -306,6 +316,9 @@ impl Host {
 
     /// A job began, went on or ended.
     pub fn note_job(&self, job: &store::Job) {
+        if is_own_work(&job.state()) {
+            self.diary.note_own_work(&job.name, DiaryKind::Added);
+        }
         let mut known = lock(&self.shop.known);
         if !known
             .fetched
@@ -325,5 +338,20 @@ impl Host {
     pub fn nothing_found(&self, text: &str) -> String {
         self.language
             .fill("Nothing found for “{0}”", &[Value::Text(text)])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_nara_installs_is_its_own_work_from_the_moment_the_setup_runs() {
+        assert!(!is_own_work(&JobState::Waiting));
+        let loading = StoreProgress::Downloading(Some(0.5));
+        assert!(!is_own_work(&JobState::Running(loading)));
+        assert!(is_own_work(&JobState::Running(StoreProgress::Installing)));
+        let failed = StoreResult::Failed(StoreError::NoSpace);
+        assert!(!is_own_work(&JobState::Ended(failed, Instant::now())));
     }
 }

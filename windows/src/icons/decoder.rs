@@ -1,4 +1,5 @@
 use super::picture::Picture;
+use crate::system::on_plain_thread;
 use windows::Graphics::Imaging::{
     BitmapAlphaMode, BitmapDecoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform,
     ColorManagementMode, ExifOrientationMode,
@@ -10,7 +11,14 @@ use windows::core::Result;
 const LARGEST_SIDE: f64 = 512.0;
 
 /// PNG, JPEG, BMP, GIF, WebP and whatever else this Windows can read. Large photos come out smaller.
+///
+/// Not on the thread that asks: up to Windows 10 the decoder calls back to where its stream was made, and a thread that is ready for shell
+/// objects only hears that while it looks after its messages. The two would wait for each other forever.
 pub fn decode(data: &[u8]) -> Result<Picture> {
+    on_plain_thread(|| decode_here(data))
+}
+
+fn decode_here(data: &[u8]) -> Result<Picture> {
     let stream = InMemoryRandomAccessStream::new()?;
     let writer = DataWriter::CreateDataWriter(&stream)?;
     writer.WriteBytes(data)?;

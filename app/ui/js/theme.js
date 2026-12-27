@@ -18,7 +18,8 @@ export function dress() {
   const root = document.documentElement;
   const isDark = settings.theme === 'Dark' || (settings.theme === 'System' && !prefersLight.matches);
   root.dataset.theme = isDark ? 'dark' : 'light';
-  root.dataset.backdrop = settings.backdrop?.toLowerCase();
+  // Without Mica the window has nothing behind it, so the page paints all of it.
+  root.dataset.backdrop = settings.backdrop === 'Mica' && !shown.hasMica ? 'solid' : settings.backdrop?.toLowerCase();
   const isLively = settings.animations && !isCalm.matches;
   root.toggleAttribute('data-calm', !isLively);
   setLively(isLively);

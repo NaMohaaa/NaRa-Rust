@@ -5,7 +5,7 @@ use nara_core::language::{Language, Value};
 use nara_core::model::{DesktopMode, Hotkey, Settings, Source, Sources, UiLanguage};
 use nara_core::{chars, lock};
 use nara_windows::integration::{
-    StartupState, accent_color, are_desktop_icons_visible, show_desktop_icons,
+    StartupState, accent_color, are_desktop_icons_visible, has_mica, show_desktop_icons,
 };
 use nara_windows::system::{compare_names, own_language};
 use serde::Serialize;
@@ -20,6 +20,7 @@ pub struct Shown {
     settings: Settings,
     /// #RRGGBB of Windows.
     windows_accent: Option<String>,
+    has_mica: bool,
     hotkey_error: Option<String>,
     /// Another language was chosen, and it takes a restart.
     waits_for_restart: bool,
@@ -66,6 +67,7 @@ pub fn shown(host: &Host) -> Shown {
     };
     Shown {
         windows_accent: accent_color(),
+        has_mica: has_mica(),
         hotkey_error,
         waits_for_restart: wants_arabic != (host.language == Language::Arabic),
         can_update: host.can_update(),

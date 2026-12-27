@@ -22,7 +22,7 @@ const cards = new Map();
 
 watch('job', (item) => {
   const key = item.id.toLowerCase();
-  for (const card of cards.get(key) ?? []) if (card.isConnected) fillItem(card, { ...card.item, ...item });
+  for (const card of cards.get(key) ?? []) if (card.isConnected) fillItem(card, { ...card.item, ...item }, card.isReady);
 });
 
 function statusOf(item) {
@@ -57,8 +57,10 @@ export function makeItem({ install, onTick }) {
   return card;
 }
 
-export function fillItem(card, item) {
+/** `isReady`: the connection is there, so something can be installed. */
+export function fillItem(card, item, isReady) {
   const { parts } = card;
+  card.isReady = isReady;
   const key = item.id.toLowerCase();
   if (!cards.has(key)) cards.set(key, new Set());
   cards.get(key).add(card);
@@ -82,10 +84,12 @@ export function fillItem(card, item) {
   say(parts.action, words);
   parts.action.className = isInstalled || item.isStoreOnly ? '' : 'soft';
   parts.action.setAttribute('aria-label', item.state === 'available' && !item.isStoreOnly ? T('Install {0}', item.name) : T('{0}, {1}', words, item.name));
+  parts.action.disabled = !isReady && !isInstalled && !item.isStoreOnly;
   parts.cancel.hidden = !['waiting', 'downloading'].includes(item.state);
   parts.cancel.title = T('Cancel');
   parts.cancel.setAttribute('aria-label', T('{0}, {1}', T('Cancel'), item.name));
   parts.box.hidden = !canTick(item);
+  parts.box.disabled = !isReady;
   parts.box.setAttribute('aria-label', T('Choose {0}', item.name));
   card.dataset.state = item.state;
 }

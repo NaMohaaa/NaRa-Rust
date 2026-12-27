@@ -162,7 +162,7 @@ function Open-ForceUninstall($sample) {
     Invoke-Element 'All apps, *' # elsewhere the search looks for something else
     Search-App $sample.Name; Start-Sleep 1
     # Its name says more: "Sample Notes, New".
-    $row = $null; [void](Wait-Until { $script:row = Find-Element $sample.Name $ct::ListItem; if (-not $script:row) { $script:row = Find-Element "$($sample.Name), *" $ct::ListItem }; $script:row } 60); $row = $script:row
+    $row = $null; [void](Wait-Until { $script:row = Find-Element $sample.Name $ct::ListItem; foreach ($more in ', *', ' Sample Works*') { if (-not $script:row) { $script:row = Find-Element "$($sample.Name)$more" $ct::ListItem } }; $script:row } 60); $row = $script:row
     Check "$($sample.Name) is in the list" ($null -ne $row)
     $row.SetFocus(); Start-Sleep 1
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep 1
@@ -200,7 +200,10 @@ New-Item -ItemType Junction -Path "$($broken.Folder)\recordings" -Value $songs |
 $script:neighbour = New-SampleApp 'Sample Drums Editor' "$env:LOCALAPPDATA\Programs\Sample Drums Editor" 'HKCU'
 Start-Process $broken.Program
 
+$begun = Get-Date
 Open-ForceUninstall $tidy
+# Something new for the new app, even if it is only the note that it has no icon.
+Check 'icons are still being made' (Wait-Until { Get-ChildItem "$data\icons" | Where-Object LastWriteTime -gt $begun } 30) "$(@(Get-ChildItem "$data\icons").Count) files"
 Check 'it asks first' (Test-Text 'Uninstall Sample Notes[?]')
 Save-Screen 'uninstall-SampleNotes-2-ask'
 Invoke-Element 'Uninstall'
@@ -327,6 +330,13 @@ function Open-TrayMenu {
         }
     }
 }
+# A menu of Windows is no part of the window, so it is used with its keys. They go to NaRa alone.
+function Select-LastInMenu {
+    foreach ($window in Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue | ForEach-Object { [Native.Win]::WindowsOf($_.Id) }) {
+        if ([Native.Win]::ClassOf($window) -ne 'tray_icon_app') { continue }
+        foreach ($key in 0x26, 0x0D) { [void][Native.Win]::PostMessage($window, 0x100, [IntPtr]$key, [IntPtr]1); Start-Sleep -Milliseconds 300 }
+    }
+}
 function Test-Runs { $null -ne (Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue) }
 function Test-Asks([int]$seconds = 15) { Test-Text 'NaRa is still uninstalling apps.*' $seconds }
 function Set-Setting([hashtable]$values) {
@@ -397,7 +407,7 @@ function Test-Quitting {
     Save-Screen 'quit-2-goes-on'
 
     Open-TrayMenu; Start-Sleep 1; Save-Screen 'quit-3-menu'
-    Invoke-Element 'Quit NaRa' $ct::MenuItem
+    Select-LastInMenu # "Quit NaRa"
     Check 'the menu next to the clock asks too' (Test-Asks)
     Save-Screen 'quit-4-ask-again'
     Invoke-Element 'Quit NaRa'

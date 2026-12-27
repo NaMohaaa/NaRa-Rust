@@ -55,10 +55,13 @@ export function createStore() {
     drawBar();
   }
 
+  const isReady = () => shelf?.state === 'Ready';
+
   function drawBar() {
     const hadFocus = bar.contains(document.activeElement);
     bar.hidden = !ticked.size;
     say(chosen, N(ticked.size, 'Install {0} app', 'Install {0} apps'));
+    chosen.disabled = !isReady();
     if (bar.hidden && hadFocus) focus();
   }
 
@@ -87,7 +90,7 @@ export function createStore() {
     }, (section, one) => {
       say(section.firstElementChild, one.name);
       keyed(section.list, one.items, (item) => item.id, () => makeItem({ install, onTick }), (card, item) => {
-        fillItem(card, item);
+        fillItem(card, item, isReady());
         const { box } = card.parts;
         box.checked = ticked.has(item.id) && canTick(item);
       });

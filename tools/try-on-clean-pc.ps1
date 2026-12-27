@@ -108,6 +108,7 @@ if ($window) {
 Start-Process $exe '--quit'; [void](Wait-Until { -not (Get-Process 'NaRa Rust' -ErrorAction SilentlyContinue) } 20)
 $chosen = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json
 $chosen | Add-Member language 'Arabic' -Force
+$chosen | Add-Member backdrop 'Acrylic' -Force # for the pictures: words have to be readable on this one as well
 [IO.File]::WriteAllText($settings, ($chosen | ConvertTo-Json -Depth 10))
 $starts = @((Read-Log) -match 'Rust [\d.]+ started').Count
 Start-Process $exe

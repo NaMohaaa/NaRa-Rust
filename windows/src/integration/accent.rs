@@ -1,4 +1,10 @@
 use crate::system::{Hive, Key};
+use windows_version::OsVersion;
+
+/// Whether Windows can lay a tinted picture of the wallpaper behind a window. Older ones leave such a window see-through.
+pub fn has_mica() -> bool {
+    OsVersion::current() >= OsVersion::new(10, 0, 0, 22523)
+}
 
 /// The colour that the user chose for Windows, as #RRGGBB.
 pub fn accent_color() -> Option<String> {

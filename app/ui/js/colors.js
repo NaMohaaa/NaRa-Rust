@@ -1,6 +1,9 @@
 // The colours the user can choose from, and how a chosen one stays readable.
 
 /** The order matters: new collections take the next one. */
+/** The colour of the fire, and of NaRa when it is new. */
+export const FIRE = ['Fire purple', '#A855F7'];
+
 export const PRESETS = [
   ['Blue', '#5B8CFF'], ['Cyan', '#22B8DB'], ['Mint', '#2FBF93'], ['Lime', '#8DB83A'], ['Amber', '#E9A23B'],
   ['Coral', '#F2705C'], ['Rose', '#E86AA6'], ['Violet', '#9A7BF5'], ['Graphite', '#8D97A8'],

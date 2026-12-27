@@ -14,9 +14,9 @@
 | `Nexus.Core/Store` | `core/src/store` | The shelf, the queue, the ranking and the errors: done, 2026-12-27. WinGet itself is in `windows/src/store` |
 | `Nexus.Core/Updates` | `core/src/updates` | Done, 2026-12-27. Going online and starting the setup are in `windows/src/updating` |
 | `Nexus.Core/Uninstalling` | `core/src/uninstalling` | The rules: done, 2026-12-27. Reading the PC and removing are in `windows/src/uninstalling` |
-| `Nexus.Core/Fire` | | Not started |
+| `Nexus.Core/Fire` | `core/src/fire`, `app/ui/js/fire.js` | Done, 2026-12-27. In Rust for the fire on the desktop, in the page for the ones in the window |
 | `Nexus.Windows` | `windows/src` | Done, 2026-12-27 |
-| `Nexus.App`, the installer | `app` | Started |
+| `Nexus.App`, the installer | `app`, `installer` | Done, 2026-12-27. Built, never installed |
 
 What each part has to do is written down in [behaviour](behaviour): the core ([discovery, search, library](behaviour/core-discovery-search.md),
 [data and features](behaviour/core-data-features.md)), [Windows](behaviour/windows.md) and [the interface](behaviour/app-interface.md). These
@@ -175,3 +175,40 @@ Record.exe diary <file> <seed> <PCs>
 Record.exe uninstall <file> <seed> <PCs>
 NARA_RECORDED=<search file> NARA_RECORDED_RULES=<rules file> NARA_RECORDED_PCS=<merge file> NARA_RECORDED_DATA=<data or diary file> NARA_RECORDED_UNINSTALL=<uninstall file> cargo test --release -p nara-core
 ```
+
+## The window
+
+How it is made:
+
+- Rust keeps everything that is true; a page only draws it. So the page can be thrown away 20 seconds after the window is closed, and what it wants to
+  find again is kept as a note in Rust. With the window closed NaRa needs 29 MB and one process, also with the fire on the desktop. With the window
+  open it is about 145 MB in seven processes, of which six are WebView2 (release build, 212 apps, Windows 11).
+- Uninstalling runs in a thread of its own, step by step, and goes on when the window is closed. The page gets the step to show and sends back what was
+  chosen, with the number of the step, so an old answer never counts for a new question.
+- The pages are plain HTML, CSS and JavaScript without a framework or a build step. They can only call the commands of NaRa, load nothing from outside,
+  and links open in the browser after a check.
+- A window is shown when its page has drawn itself, or after 4 seconds in any case.
+- `app/ui-tests` checks that every text has its Arabic. The window was also driven with real keys and mouse moves: choosing, dragging, own order,
+  collections, menus, dialogs, packs, quick search, and closing, enlarging, reopening and quitting. That found three faults, all fixed: enlarging the window hid it,
+  quitting while NaRa is the desktop ended in a crash, and a choice made on one page went along to the next.
+
+New here, not in the C# version:
+
+- Home begins with the hearth: five flames, and in words how hard the PC works, if the living fire is on.
+- Tiles light up in the colour of their icon.
+- Whoever quits while apps are being uninstalled is asked first, as while installing.
+- White letters are used on a chosen colour only as long as they can be read there.
+
+Different on purpose:
+
+- It is a second program beside the C# one: the name "NaRa Rust", its own data in `%LOCALAPPDATA%\NaRa Rust`, its own entry for the start with Windows,
+  its own stored desktop shortcuts. Its shortcut for the quick search is Win+Alt+N where Alt+Space is taken.
+- Pack files go on opening with the C# version where that is installed. "Open with" offers this one as well.
+- It looks for updates by itself only when its setup installed it. There is no release yet.
+- Without WebView2 it says so and ends. Windows 11 always has it.
+
+Not tried:
+
+- The setup is built and was never run. A real app was never uninstalled or installed through the new window; the parts behind it have their own tests with
+  made-up apps, and the dialogs were shown with made-up steps.
+- Several monitors with different scaling, the four high-contrast themes of Windows (one was imitated), and a screen reader.

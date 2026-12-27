@@ -2,7 +2,7 @@
 
 import { tidyDesktop } from './apps.js';
 import { call } from './bridge.js';
-import { PRESETS } from './colors.js';
+import { FIRE, PRESETS } from './colors.js';
 import { chooser, question, toggle } from './dialogs.js';
 import { glyph, h, put, say } from './dom.js';
 import { keyName } from './keys.js';
@@ -44,14 +44,14 @@ export function createSettings() {
   }
 
   /** Nine colours, one that means "no own colour", and any other. */
-  function color(sign, words, about, name, first, firstValue, what) {
+  function color(sign, words, about, name, first, firstValue, what, others = []) {
     const swatches = h('div.swatches', { role: 'group', 'aria-label': words });
     const element = row(sign, words, about, swatches);
     element.classList.add('wide');
     const set = (value) => change({ [name]: value });
     drawers.push(() => {
       const now = state.settings[name] ?? null;
-      const all = [[T(first), firstValue], ...PRESETS.map(([title, hex]) => [T(title), hex])];
+      const all = [[T(first), firstValue], ...[...others, ...PRESETS].map(([title, hex]) => [T(title), hex])];
       const isOwn = now && !all.some(([, value]) => value?.toLowerCase() === now.toLowerCase());
       const key = `${now}|${state.shown.windowsAccent}`;
       if (swatches.dataset.shows === key) return;
@@ -219,7 +219,7 @@ export function createSettings() {
     section(T('Appearance'),
       language,
       choice('\uE793', T('Theme'), '', 'theme', [['Dark', T('Dark')], ['Light', T('Light')], ['System', T('Follow Windows')]]),
-      color('\uE790', T('Accent color'), T('Used for selection, highlights and switches.'), 'accent', 'Windows accent', 'system', T('accent color')),
+      color('\uE790', T('Accent color'), T('Used for selection, highlights and switches.'), 'accent', 'Windows accent', 'system', T('accent color'), [FIRE]),
       color('\uE8A0', T('Sidebar color'), T('Home, Favorites, collections and categories on the left.'), 'sidebarColor', 'Default', null, T('sidebar color')),
       color('\uE8D2', T('Heading color'), T("Page and section titles. To color a single app's name, right-click the app."), 'headingColor', 'Default', null, T('heading color')),
       row('\uE71D', T('Sidebar and home page'), T('Choose which categories, collections and pages to show.'), h('button', { onclick: chooseParts }, T('Choose…'))),

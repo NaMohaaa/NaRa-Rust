@@ -793,7 +793,8 @@
     "Minimize": "تصغير",
     "Maximize": "تكبير",
     "Keep uninstalling": "متابعة الإزالة",
-    "NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.": "لا يزال NaRa يزيل التطبيقات. إذا أُغلق الآن فستكمل أداة الإزالة المفتوحة وحدها، ولن يُزال ما بعدها."
+    "NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.": "لا يزال NaRa يزيل التطبيقات. إذا أُغلق الآن فستكمل أداة الإزالة المفتوحة وحدها، ولن يُزال ما بعدها.",
+    "Fire purple": "بنفسجي النار"
   },
   "counts": {
     "Add all {0} apps": ["إضافة تطبيق واحد", "إضافة كلا التطبيقين", "إضافة كل التطبيقات ({0})", "إضافة كل التطبيقات ({0})", "إضافة كل التطبيقات ({0})"],

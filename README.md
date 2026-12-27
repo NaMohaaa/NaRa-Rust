@@ -2,7 +2,7 @@
 
 A separate version of [NaRa](https://github.com/NaMohaaa/NEXUS), the app launcher for Windows, written in Rust.
 
-**State: the core and the Windows part are done, the window is being built, and there is nothing to install yet.** The finished NaRa is the C# version; it stays as it is and keeps getting
+**State: finished and tried on one PC, not published.** The NaRa that everybody uses is the C# version; it stays as it is and keeps getting
 its own updates. Nothing in this project changes it, and this version never touches its files or settings.
 
 - [What "the same" means](docs/PARITY-CONTRACT.md): what this version must do exactly like the C# one, and how that is checked.
@@ -12,7 +12,8 @@ its own updates. Nothing in this project changes it, and this version never touc
 
 ## Where things are
 
-`core/` holds the rules, without a window and without the Windows API. `windows/` finds, starts and removes real apps. `app/` is the window: `app/src` in Rust, `app/ui` its pages. `compare/` asks the C# version.
+`core/` holds the rules, without a window and without the Windows API. `windows/` finds, starts and removes real apps. `app/` is the window: `app/src` in Rust, `app/ui` its pages. `compare/` asks the C# version. `installer/` is the setup, and
+`tools/notices.mjs` collects the licences of all libraries.
 
 ## Build it
 
@@ -20,5 +21,7 @@ Needs Rust and the C++ build tools of Visual Studio 2022. `cargo run --release -
 `node --test "app/ui-tests/*.test.mjs"` those of the pages (Node 22 or newer). Keep the build files out of OneDrive: set `CARGO_TARGET_DIR` to a folder outside it.
 
 With `NARA_RUST_DATA` set to a folder, NaRa keeps everything there and runs beside another copy. That is good for trying things out.
+
+`.\build.ps1 -Installer` runs all tests and makes the setup. It needs Inno Setup 6 and installs nothing.
 
 The icons in `app/ui/apps` are trademarks of their owners, and only there to show which app is meant.

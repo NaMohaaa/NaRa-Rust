@@ -192,7 +192,8 @@ export function createStore() {
   });
   const refreshLater = calmly(() => state.page === 'store' && look(), 400);
 
-  const focus = () => (lists.querySelector('button:not([hidden])') ?? element.querySelector('h1')).focus({ preventScroll: true });
+  /** Before the page is ready its buttons cannot be pressed, and so cannot have the keyboard. */
+  const focus = () => ((isReady() && lists.querySelector('button:not([hidden], :disabled)')) || element.querySelector('h1')).focus({ preventScroll: true });
   return {
     element, bar, show, query, focus,
     refresh: () => refreshLater(),

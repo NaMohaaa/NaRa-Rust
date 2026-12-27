@@ -448,6 +448,29 @@ function Test-Quitting {
     Check 'and the app goes' (Wait-Until { -not (Test-Path $horn.Key) } 20)
     Remove-Item $go; Start-Sleep 3
     Save-Screen 'quit-6-after-setup'
+
+    # The uninstaller finishes while the question is open. What comes next has to wait behind it, or an Enter meant for the question goes there.
+    $lute = New-PatientApp 'Sample Lute' $go
+    Select-Apps @($lute)
+    Invoke-Element 'Burn 1 app'
+    Check 'it asks for this one as well' (Test-Text 'Uninstall Sample Lute[?]')
+    Invoke-Element 'Uninstall'
+    Check 'and waits' (Test-Text 'Follow the steps in its window. NaRa notices when it is done.' 40)
+    Close-Main
+    Check 'the question is there' (Test-Asks)
+    New-Item $go -ItemType File | Out-Null
+    Check 'the uninstaller finishes meanwhile' (Wait-Until { -not (Test-Path $lute.Key) } 20)
+    Start-Sleep 7
+    Start-Process $exe; Start-Sleep 2 # to the front
+    Save-Screen 'quit-7-still-asks'
+    Check 'the question is still in front' ((Test-Asks 2) -and $null -eq (Find-Element 'What is left of Sample Lute' $ct::Text))
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Check 'Enter answers the question' (Wait-Until { $null -eq (Find-Element 'NaRa is still uninstalling apps.*' $ct::Text) } 10)
+    Check 'and what is left is listed after it' (Test-Text 'What is left of Sample Lute' 30)
+    Check 'where nothing was pressed yet' (Test-Path $lute.Folder)
+    Save-Screen 'quit-8-list'
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+    Remove-Item $go
 }
 
 # ---- Asked to close from outside, and run as administrator ---------------------------------------
@@ -516,7 +539,30 @@ function Wait-Installed([string]$name) {
 function Test-GetApps {
     Clear-Way; Start-Process $exe; Start-Sleep 2
     Check 'nothing goes online before the page is opened' (-not ((Read-Log) -match 'WinGet'))
+    # The internet is away, and comes back.
+    $cut = Get-Command winget -ErrorAction SilentlyContinue
+    if ($cut) {
+        $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"; $before = [IO.File]::ReadAllText($hosts)
+        winget source reset --force --disable-interactivity | Out-Null
+        Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState" -Recurse -Filter 'index.db*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        Get-AppxPackage Microsoft.Winget.Source | Remove-AppxPackage -ErrorAction SilentlyContinue
+        [IO.File]::WriteAllText($hosts, "$before`r`n127.0.0.1 cdn.winget.microsoft.com`r`n127.0.0.1 winget.azureedge.net`r`n"); ipconfig /flushdns | Out-Null
+    }
     Invoke-Element 'Get apps'
+    if ($cut) {
+        $isAway = Test-Text 'No connection' 120
+        Save-Screen 'store-0-away'
+        [IO.File]::WriteAllText($hosts, $before); ipconfig /flushdns | Out-Null
+        if ($isAway) {
+            Check 'without a connection nothing can be installed' (-not (Find-Element 'Install *' $ct::Button).Current.IsEnabled)
+            Search-App 'notepad'
+            Check 'a new search is enough when it is back' (Wait-Until { ($b = Find-Element 'Install Notepad++' $ct::Button) -and $b.Current.IsEnabled } 330)
+            Check 'and it no longer says that it is away' ($null -eq (Find-Element 'No connection' $ct::Text))
+            Save-Screen 'store-0-back'
+            Search-App ' '; [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); Start-Sleep 2
+        }
+        else { Write-Host 'note  WinGet had its list all the same, so nobody noticed that the internet was away' }
+    }
     # The first time, WinGet downloads its list. Then the buttons can be pressed, or the page says why not.
     $ready = { ($b = Find-Element 'Install *' $ct::Button) -and $b.Current.IsEnabled }
     [void](Wait-Until { (& $ready) -or (Find-Element 'This PC needs one more part from Microsoft' $ct::Text) -or (Find-Element 'No connection' $ct::Text) } 330)

@@ -194,6 +194,10 @@ commands! {
     fn store_search(host, text: String) -> Option<Vec<Item>> {
         match host.store.search(&store::for_winget(&text)) {
             Ok(found) => {
+                // There is an answer again, so the connection is back. Before what was found is learned: this forgets what was known.
+                if host.shop.state() == Some(StoreState::Offline) {
+                    host.connect_store();
+                }
                 host.shop.learn(&found);
                 Some(found.iter().map(|app| host.store_item(&app.id, &app.name)).collect())
             }

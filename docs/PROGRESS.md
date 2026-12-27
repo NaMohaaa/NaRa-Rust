@@ -222,6 +222,7 @@ What only these trials found:
 - Install buttons could be pressed where nothing can be installed yet.
 - A screen reader, or any program that presses a menu entry for somebody, takes the keyboard away for a moment. NaRa took that for leaving and closed
   the menu before the press arrived.
+- After one failed search the page Get apps stayed "away", and nothing could be installed until "Try again" was pressed (found by a review).
 
 Not tried:
 
